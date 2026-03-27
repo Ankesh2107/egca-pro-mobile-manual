@@ -24,7 +24,7 @@ const SSO_DOMAINS = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AUTOMATION_JS — Full elite version with complete airport map
+// AUTOMATION_JS — Full elite version with complete airport map (FIXED)
 // ─────────────────────────────────────────────────────────────────────────────
 const AUTOMATION_JS = `
 (function() {
@@ -36,9 +36,10 @@ const AUTOMATION_JS = `
   const _post = (obj) => { try { window.ReactNativeWebView?.postMessage(JSON.stringify(obj)); } catch(_) {} };
   const _log  = (...a) => _post({ type: 'CONSOLE_LOG', data: a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ') });
 
-  _log('🤖 AUTOMATION_JS v12.1 loading...');
+  _log('🤖 AUTOMATION_JS v12.2 loading...');
 
   // ── Complete ICAO airport map (ALL Indian airports + International) ──
+  // FIXED: Removed duplicate DAD entry (Da Nang kept, Daman removed)
   const ICAO = {
   // ==================== INDIA - METRO AIRPORTS ====================
   'DEL': 'VIDP',  // Delhi - Indira Gandhi International
@@ -99,7 +100,6 @@ const AUTOMATION_JS = `
   'DGH': 'VEDH',  // Deoghar - Deoghar Airport
   'DBR': 'VEDB',  // Darbhanga - Darbhanga Airport
   'BUP': 'VIBT',  // Bhatinda - Bathinda Airport
-  'BKB': 'VIBK',  // Bikaner - Nal Airport
   'KLD': 'VAKJ',  // Kolhapur - Kolhapur Airport (Corrected)
   
   // ==================== INDIA - EAST & NORTHEAST ====================
@@ -148,7 +148,6 @@ const AUTOMATION_JS = `
   'TEN': 'VETJ',  // Tezu - Tezu Airport
   'KII': 'VEKI',  // Kishtwar - Kishtwar Airport
   'CBJ': 'VOCX',  // Chennai - Chennai Business Airport
-  'DAD': 'VODX',  // Daman - Daman Airport
   'CAM': 'VOCP',  // Coimbatore - Coimbatore Business Airport
   'HUX': 'VOHK',  // Hoskote - Hoskote Airstrip
   'LKP': 'VOKP',  // Lakshadweep - Agatti Airport
@@ -197,7 +196,7 @@ const AUTOMATION_JS = `
   'PNH': 'VDPP',  // Phnom Penh International
   'SGN': 'VVTS',  // Ho Chi Minh City Tan Son Nhat
   'HAN': 'VVNB',  // Hanoi Noi Bai International
-  'DAD': 'VVDN',  // Da Nang International
+  'DAD': 'VVDN',  // Da Nang International (Fixed: only one DAD entry)
   'CGK': 'WIII',  // Jakarta Soekarno-Hatta
   'DPS': 'WADD',  // Bali Denpasar Ngurah Rai
   'SUB': 'WARR',  // Surabaya Juanda
@@ -205,7 +204,6 @@ const AUTOMATION_JS = `
   'KTM': 'VNKT',  // Kathmandu Tribhuvan
   'DAC': 'VGHS',  // Dhaka Hazrat Shahjalal
   'MLE': 'VRMM',  // Malé Velana International
-  'RGN': 'VYYY',  // Yangon International
   
   // ==================== INTERNATIONAL - EAST ASIA ====================
   'HKG': 'VHHH',  // Hong Kong International
@@ -355,7 +353,7 @@ const AUTOMATION_JS = `
   'CCS': 'SVMI',  // Caracas Simón Bolívar
   'PTY': 'MPTO',  // Panama Tocumen
   'SJO': 'MROC',  // San José Juan Santamaría
-  'HOG': 'MUHG',  // Havana (corrected)
+  'HOG': 'MUHG',  // Havana
   'SDQ': 'MDSD',  // Santo Domingo Las Américas
   'PUJ': 'MDPC',  // Punta Cana
   'SJU': 'TJSJ',  // San Juan Luis Muñoz Marín
@@ -458,7 +456,6 @@ const AUTOMATION_JS = `
     }, 1500);
   };
 
-
   const fillField = (elem, val) => {
     if (!elem) return;
     const ns = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -466,7 +463,6 @@ const AUTOMATION_JS = `
     ['input','change','blur'].forEach(t => elem.dispatchEvent(new Event(t, { bubbles: true })));
     highlightField(elem);
   };
-// Add this function inside AUTOMATION_JS
 
   const setChosen = (selectId, value) => {
     return new Promise((resolve) => {
@@ -655,75 +651,10 @@ const AUTOMATION_JS = `
     }
   };
 
-  window.__disha_fillFlight = async (flight) => {
-    _log('✈️ Filling flight:', flight.flightNumber);
-    const today = new Date();
-    const dateToUse = flight.date || String(today.getDate()).padStart(2,'0') + '/' + String(today.getMonth()+1).padStart(2,'0') + '/' + today.getFullYear();
+  // FIXED: Enhanced fill flight with proper async handling
+  window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
+    _log('✈️ Enhanced fill flight:', flight.flightNumber);
     
-    if (el(F.depDate)) fillField(el(F.depDate), dateToUse);
-    if (el(F.arrDate)) fillField(el(F.arrDate), dateToUse);
-    if (flight.depTime) fillField(el(F.depTime), flight.depTime);
-    if (flight.arrTime) fillField(el(F.arrTime), flight.arrTime);
-    if (el('numberOfLandings')) fillField(el('numberOfLandings'), '1');
-    if (flight.departure) await fillAirport(F.dep, flight.departure);
-    if (flight.arrival) await fillAirport(F.arr, flight.arrival);
-    
-    const dn = classifyTime(flight.depTime, flight.arrTime);
-    const ftFieldId = dn === 'day' ? F.dayTime : dn === 'night' ? F.nightTime : F.bothTime;
-    const ftField = el(ftFieldId);
-    if (ftField) {
-      ftField.checked = true;
-      if (typeof window.setTotalTimeDuration === 'function') window.setTotalTimeDuration('departuretime','arrivaltime');
-      ftField.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    }
-    
-    const commEl = el('flyCommercialId');
-    if (commEl) {
-      commEl.checked = true;
-      commEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    }
-    await sleep(200);
-    
-    const exEl = el('exerciseTypeId');
-    if (exEl) {
-      for (const o of exEl.options) {
-        if (o.text.includes('General') || o.text.includes('Line Flying')) {
-          await setChosen('exerciseTypeId', o.value);
-          break;
-        }
-      }
-    }
-    
-    const actInst = el(F.actInst);
-    if (actInst && !actInst.checked) {
-      actInst.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await sleep(150);
-      if (!actInst.checked) { actInst.checked = true; }
-    }
-    await sleep(500);
-    
-    const dur2 = calcDur(flight.depTime, flight.arrTime);
-    if (dur2 && dur2 !== '00:00') {
-      const [dh2, dm2] = dur2.split(':').map(Number);
-      const instMins = Math.max(0, dh2 * 60 + dm2 - 10);
-      const instTime = String(Math.floor(instMins/60)).padStart(2,'0') + ':' + String(instMins%60).padStart(2,'0');
-      let actTimeEl = el(F.actInstTime);
-      for (let i = 0; i < 5 && !actTimeEl; i++) { await sleep(300); actTimeEl = el(F.actInstTime); }
-      if (actTimeEl) fillField(actTimeEl, instTime);
-    }
-    
-    const pilotPIC = document.getElementById('pilotFuncPic');
-    if (pilotPIC) {
-      pilotPIC.checked = State.picEnabled;
-      try { if (typeof window.showHidePilotInCmd === 'function') window.showHidePilotInCmd(); } catch(e) {}
-    }
-    
-    _post({ type: 'MANUAL_FILL_SUCCESS', data: flight.flightNumber });
-  };
-
-window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
-  _log('✈️ Enhanced fill flight:', flight.flightNumber);
-  console.log('📝 Enhanced fill with settings:', manualSettings);
     const today = new Date();
     const dateToUse = manualSettings.date || flight.date || String(today.getDate()).padStart(2,'0') + '/' + String(today.getMonth()+1).padStart(2,'0') + '/' + today.getFullYear();
     const depTime = manualSettings.depTime || flight.depTime;
@@ -733,11 +664,13 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
     const landings = manualSettings.landings || '1';
     const flightTimeType = manualSettings.flightTimeType;
     
+    // Fill basic fields
     if (el(F.depDate)) fillField(el(F.depDate), dateToUse);
     if (el(F.arrDate)) fillField(el(F.arrDate), dateToUse);
     if (depTime) fillField(el(F.depTime), depTime);
     if (arrTime) fillField(el(F.arrTime), arrTime);
     
+    // Fill airports
     let depFilled = false, arrFilled = false;
     if (departure) {
       depFilled = await fillAirport(F.dep, departure);
@@ -753,8 +686,10 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
       _post({ type: 'AIRPORT_WARNING', data: { departure, depFilled, arrival, arrFilled } });
     }
     
+    // Fill landings
     if (el('numberOfLandings')) fillField(el('numberOfLandings'), landings);
     
+    // Set flight time type
     let dn = flightTimeType;
     if (!dn) dn = classifyTime(depTime, arrTime);
     const ftFieldId = dn === 'day' ? F.dayTime : dn === 'night' ? F.nightTime : F.bothTime;
@@ -764,19 +699,13 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
       if (typeof window.setTotalTimeDuration === 'function') window.setTotalTimeDuration('departuretime','arrivaltime');
       ftField.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     }
-
- console.log('📝 Date set to:', dateToUse);
-  console.log('📝 Departure set to:', departure);
-  console.log('📝 Arrival set to:', arrival);
-  console.log('📝 Dep Time set to:', depTime);
-  console.log('📝 Arr Time set to:', arrTime);
-  console.log('📝 Registration set to:', manualSettings.registration);
-  console.log('📝 Copilot set to:', manualSettings.copilot);
     
+    // Set commercial purpose
     const commEl = el('flyCommercialId');
     if (commEl) { commEl.checked = true; commEl.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
     await sleep(200);
     
+    // Set exercise type
     const exEl = el('exerciseTypeId');
     if (exEl) {
       for (const o of exEl.options) {
@@ -787,6 +716,7 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
       }
     }
     
+    // Set instrument time
     const actInst = el(F.actInst);
     if (actInst && !actInst.checked) {
       actInst.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -795,6 +725,7 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
     }
     await sleep(500);
     
+    // Calculate and set instrument time
     const dur2 = calcDur(depTime, arrTime);
     if (dur2 && dur2 !== '00:00') {
       const [dh2, dm2] = dur2.split(':').map(Number);
@@ -805,6 +736,7 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
       if (actTimeEl) fillField(actTimeEl, instTime);
     }
     
+    // Set PIC toggle
     const picWanted = manualSettings.pic !== undefined ? manualSettings.pic : true;
     const pilotPIC = document.getElementById('pilotFuncPic');
     if (pilotPIC) {
@@ -812,111 +744,117 @@ window.__disha_fillFlightEnhanced = async (flight, manualSettings = {}) => {
       try { if (typeof window.showHidePilotInCmd === 'function') window.showHidePilotInCmd(); } catch(e) {}
     }
     
-    if (manualSettings.registration) { await setChosen(F.reg, manualSettings.registration); }
+    // FIXED: Handle registration with proper waiting
+    if (manualSettings.registration) { 
+      await setChosen(F.reg, manualSettings.registration);
+      await sleep(500); // Wait for registration to take effect
+    }
+    
+    // FIXED: Handle copilot with proper waiting
     if (manualSettings.copilot && typeof window.__disha_searchPilot === 'function') {
       window.__disha_searchPilot(manualSettings.copilot);
       await sleep(800);
+      // Wait for pilot selection to complete
+      if (window.__disha_selectPilot) {
+        await window.__disha_selectPilot(manualSettings.copilot);
+        await sleep(500);
+      }
     }
     
     await sleep(800);
-  _log('📝 Calling add entry after fill...');
-  await window.__disha_addEntry();
-  
-  _post({ type: 'MANUAL_FILL_SUCCESS', data: flight.flightNumber });
-};
-
-window.__disha_updateField = async (field, value) => {
-  _log('🔄 Manual sync - Field:', field, 'Value:', value);
-  
-  const fieldMap = {
-    'departure': { id: 'tkoffAerodrome', type: 'airport', selector: '#tkoffAerodrome, #tkoffAerodrome_chosen .chosen-single span' },
-    'arrival': { id: 'lndgAerodrome', type: 'airport', selector: '#lndgAerodrome, #lndgAerodrome_chosen .chosen-single span' },
-    'depTime': { id: 'departuretime', type: 'input' },
-    'arrTime': { id: 'arrivaltime', type: 'input' },
-    'date': { id: 'elogbookDate', type: 'input' },
-    'landings': { id: 'numberOfLandings', type: 'input' },
-    'registration': { id: 'aircraftRegMstId', type: 'select' },
-    'copilot': { id: 'pilotInCommandIdCmbo', type: 'select' }
+    _log('📝 Calling add entry after fill...');
+    await window.__disha_addEntry();
+    
+    _post({ type: 'MANUAL_FILL_SUCCESS', data: flight.flightNumber });
   };
-  
-  const mapping = fieldMap[field];
-  if (!mapping) {
-    _log('❌ Unknown field:', field);
-    return;
-  }
-  
-  if (mapping.type === 'airport' && value && value.length >= 2) {
-    _log('✈️ Filling airport directly:', mapping.id, value);
-    const filled = await fillAirport(mapping.id, value);
-    if (filled) {
-      _log('✅ Airport filled successfully:', field, '=', value);
-      // Force trigger any portal functions
-      if (field === 'departure' && typeof window.getAerodromeDetail === 'function') {
-        window.getAerodromeDetail('tkoffAerodrome');
-      }
-      if (field === 'arrival' && typeof window.getAerodromeDetail === 'function') {
-        window.getAerodromeDetail('lndgAerodrome');
-      }
-      _post({ type: 'FIELD_UPDATE_SUCCESS', data: { field, value } });
+
+  window.__disha_updateField = async (field, value) => {
+    _log('🔄 Manual sync - Field:', field, 'Value:', value);
+    
+    const fieldMap = {
+      'departure': { id: 'tkoffAerodrome', type: 'airport', selector: '#tkoffAerodrome, #tkoffAerodrome_chosen .chosen-single span' },
+      'arrival': { id: 'lndgAerodrome', type: 'airport', selector: '#lndgAerodrome, #lndgAerodrome_chosen .chosen-single span' },
+      'depTime': { id: 'departuretime', type: 'input' },
+      'arrTime': { id: 'arrivaltime', type: 'input' },
+      'date': { id: 'elogbookDate', type: 'input' },
+      'landings': { id: 'numberOfLandings', type: 'input' },
+      'registration': { id: 'aircraftRegMstId', type: 'select' },
+      'copilot': { id: 'pilotInCommandIdCmbo', type: 'select' }
+    };
+    
+    const mapping = fieldMap[field];
+    if (!mapping) {
+      _log('❌ Unknown field:', field);
       return;
     }
-    return;
-  }
-  
-  const element = document.getElementById(mapping.id);
-  if (!element) {
-    _log('❌ Element not found:', mapping.id);
-    return;
-  }
-  
-  // For select elements (registration, copilot)// For select elements (registration, copilot)
-if (element.tagName === 'SELECT') {
-  _log('📋 Setting select value:', mapping.id, 'to', value);
-  
-  // Find and select the option
-  let selected = false;
-  for (let i = 0; i < element.options.length; i++) {
-    if (element.options[i].value === value || element.options[i].text.includes(value)) {
-      element.selectedIndex = i;
-      selected = true;
-      _log('✅ Found and selected option:', element.options[i].text);
-      break;
-    }
-  }
-  
-  if (selected) {
-    // Trigger change event
-    element.dispatchEvent(new Event('change', { bubbles: true }));
     
-    // Update chosen if present
-    if (typeof jQuery !== 'undefined' && jQuery(element).data('chosen')) {
-      jQuery(element).trigger('chosen:updated');
-      _log('✅ Chosen updated');
-    }
-    
-    // For registration, trigger any dependent functions
-    if (field === 'registration') {
-      if (typeof window.getAircraftType === 'function') {
-        window.getAircraftType(value);
-        _log('✅ Triggered getAircraftType');
+    if (mapping.type === 'airport' && value && value.length >= 2) {
+      _log('✈️ Filling airport directly:', mapping.id, value);
+      const filled = await fillAirport(mapping.id, value);
+      if (filled) {
+        _log('✅ Airport filled successfully:', field, '=', value);
+        if (field === 'departure' && typeof window.getAerodromeDetail === 'function') {
+          window.getAerodromeDetail('tkoffAerodrome');
+        }
+        if (field === 'arrival' && typeof window.getAerodromeDetail === 'function') {
+          window.getAerodromeDetail('lndgAerodrome');
+        }
+        _post({ type: 'FIELD_UPDATE_SUCCESS', data: { field, value } });
+        return;
       }
-      if (typeof window.getAircraftDetails === 'function') {
-        window.getAircraftDetails(value);
-        _log('✅ Triggered getAircraftDetails');
-      }
+      return;
     }
     
-    _post({ type: 'FIELD_UPDATE_CONFIRMED', data: { field, value } });
-  } else {
-    _log('⚠️ Option not found for:', value);
-    if (field === 'copilot' && typeof window.__disha_searchPilot === 'function') {
-      window.__disha_searchPilot(value);
+    const element = document.getElementById(mapping.id);
+    if (!element) {
+      _log('❌ Element not found:', mapping.id);
+      return;
     }
-  }
-}
-  highlightField(element, '#10b981');
-  _log('✅ Field updated:', field, '=', value);
-};
+    
+    if (element.tagName === 'SELECT') {
+      _log('📋 Setting select value:', mapping.id, 'to', value);
+      
+      let selected = false;
+      for (let i = 0; i < element.options.length; i++) {
+        if (element.options[i].value === value || element.options[i].text.includes(value)) {
+          element.selectedIndex = i;
+          selected = true;
+          _log('✅ Found and selected option:', element.options[i].text);
+          break;
+        }
+      }
+      
+      if (selected) {
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+        
+        if (typeof jQuery !== 'undefined' && jQuery(element).data('chosen')) {
+          jQuery(element).trigger('chosen:updated');
+          _log('✅ Chosen updated');
+        }
+        
+        if (field === 'registration') {
+          if (typeof window.getAircraftType === 'function') {
+            window.getAircraftType(value);
+            _log('✅ Triggered getAircraftType');
+          }
+          if (typeof window.getAircraftDetails === 'function') {
+            window.getAircraftDetails(value);
+            _log('✅ Triggered getAircraftDetails');
+          }
+        }
+        
+        _post({ type: 'FIELD_UPDATE_CONFIRMED', data: { field, value } });
+      } else {
+        _log('⚠️ Option not found for:', value);
+        if (field === 'copilot' && typeof window.__disha_searchPilot === 'function') {
+          window.__disha_searchPilot(value);
+        }
+      }
+    }
+    highlightField(element, '#10b981');
+    _log('✅ Field updated:', field, '=', value);
+  };
+  
   window.__disha_selectReg = async (value) => {
     await setChosen(F.reg, value);
     const sel = el(F.reg);
@@ -924,75 +862,69 @@ if (element.tagName === 'SELECT') {
     _post({ type: 'REG_SELECTED', data: text });
   };
 
-  // Replace the existing __disha_togglePIC function
-window.__disha_togglePIC = (checked) => {
-  State.picEnabled = checked;
-  const picEl = el(F.func); // pilotFuncPic checkbox
-  if (picEl) {
-    picEl.checked = checked;
-    
-    // Force trigger all portal functions
-    try { 
-      if (typeof window.showHidePilotInCmd === 'function') {
-        window.showHidePilotInCmd();
-        _log('✅ showHidePilotInCmd called');
+  window.__disha_togglePIC = (checked) => {
+    State.picEnabled = checked;
+    const picEl = el(F.func);
+    if (picEl) {
+      picEl.checked = checked;
+      
+      try { 
+        if (typeof window.showHidePilotInCmd === 'function') {
+          window.showHidePilotInCmd();
+          _log('✅ showHidePilotInCmd called');
+        }
+      } catch(e) { _log('showHidePilotInCmd error:', e.message); }
+      
+      try { 
+        if (typeof window.checkPic === 'function') {
+          window.checkPic();
+          _log('✅ checkPic called');
+        }
+      } catch(e) { _log('checkPic error:', e.message); }
+      
+      try { 
+        if (typeof window.fnCheckPicByVirtue === 'function') {
+          window.fnCheckPicByVirtue();
+          _log('✅ fnCheckPicByVirtue called');
+        }
+      } catch(e) { _log('fnCheckPicByVirtue error:', e.message); }
+      
+      if (typeof jQuery !== 'undefined') {
+        jQuery(picEl).trigger('change');
+        _log('✅ jQuery change triggered');
       }
-    } catch(e) { _log('showHidePilotInCmd error:', e.message); }
-    
-    try { 
-      if (typeof window.checkPic === 'function') {
-        window.checkPic();
-        _log('✅ checkPic called');
-      }
-    } catch(e) { _log('checkPic error:', e.message); }
-    
-    try { 
-      if (typeof window.fnCheckPicByVirtue === 'function') {
-        window.fnCheckPicByVirtue();
-        _log('✅ fnCheckPicByVirtue called');
-      }
-    } catch(e) { _log('fnCheckPicByVirtue error:', e.message); }
-    
-    // Force trigger jQuery change event
-    if (typeof jQuery !== 'undefined') {
-      jQuery(picEl).trigger('change');
-      _log('✅ jQuery change triggered');
-    }
-    
-    // If PIC turned ON, force load pilot dropdown
-    if (checked) {
-      setTimeout(() => {
-        try { 
-          if (typeof window.getPilotList === 'function') {
-            window.getPilotList('', 'pilotInCommandIdCmbo');
-            _log('✅ getPilotList triggered for empty search');
+      
+      if (checked) {
+        setTimeout(() => {
+          try { 
+            if (typeof window.getPilotList === 'function') {
+              window.getPilotList('', 'pilotInCommandIdCmbo');
+              _log('✅ getPilotList triggered for empty search');
+            }
+          } catch(e) { _log('getPilotList error:', e.message); }
+          
+          const cmboContainer = document.getElementById('pilotInCommandIdCmbo_chosen');
+          if (cmboContainer) {
+            cmboContainer.classList.add('chosen-container-active', 'chosen-with-drop');
+            cmboContainer.style.display = 'block';
+            _log('✅ Chosen dropdown activated');
           }
-        } catch(e) { _log('getPilotList error:', e.message); }
-        
-        // Also try to show the dropdown
-        const cmboContainer = document.getElementById('pilotInCommandIdCmbo_chosen');
-        if (cmboContainer) {
-          cmboContainer.classList.add('chosen-container-active', 'chosen-with-drop');
-          cmboContainer.style.display = 'block';
-          _log('✅ Chosen dropdown activated');
+        }, 500);
+      } else {
+        const coPilotSelect = document.getElementById('pilotInCommandIdCmbo');
+        if (coPilotSelect) {
+          coPilotSelect.value = '-1';
+          if (typeof jQuery !== 'undefined') {
+            jQuery(coPilotSelect).trigger('chosen:updated');
+          }
+          coPilotSelect.dispatchEvent(new Event('change', { bubbles: true }));
         }
-      }, 500);
-    } else {
-      // If PIC turned OFF, clear co-pilot
-      const coPilotSelect = document.getElementById('pilotInCommandIdCmbo');
-      if (coPilotSelect) {
-        coPilotSelect.value = '-1';
-        if (typeof jQuery !== 'undefined') {
-          jQuery(coPilotSelect).trigger('chosen:updated');
-        }
-        coPilotSelect.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      
+      highlightField(picEl, checked ? '#10b981' : '#f59e0b');
     }
-    
-    highlightField(picEl, checked ? '#10b981' : '#f59e0b');
-  }
-  _log('✅ PIC toggled:', checked);
-};
+    _log('✅ PIC toggled:', checked);
+  };
 
   window.__disha_setVerification = async () => {
     await setChosen(F.verRole, '5006000296');
@@ -1013,61 +945,54 @@ window.__disha_togglePIC = (checked) => {
     _post({ type: 'VERIFICATION_DONE' });
   };
 
-
   window.__disha_addEntry = async () => {
-  _log('📝 Attempting to click ADD button...');
-  
-  // Try multiple methods to find the ADD button
-  let addBtn = el(F.addBtn);
-  
-  // Try alternative IDs
-  if (!addBtn) {
-    addBtn = document.getElementById('btnAddAppTrnElbLndgTkOffDtl');
-    _log('🔍 Trying btnAddAppTrnElbLndgTkOffDtl');
-  }
-  if (!addBtn) {
-    addBtn = document.querySelector('button[value="Add"]');
-    _log('🔍 Trying button[value="Add"]');
-  }
-  if (!addBtn) {
-    addBtn = document.querySelector('button[name="btnAddAppTrnElbLndgTkOffDtl"]');
-    _log('🔍 Trying button[name="btnAddAppTrnElbLndgTkOffDtl"]');
-  }
-  
-  if (!addBtn) {
-    _log('❌ ADD button not found!');
-    _post({ type: 'ADD_ERROR', data: 'ADD button not found' });
-    return;
-  }
-  
-  _log('✅ ADD button found, clicking...');
-  
-  // Method 1: Direct click
-  addBtn.click();
-  
-  // Method 2: Dispatch mouse events
-  const clickEvent = new MouseEvent('click', {
-    view: window,
-    bubbles: true,
-    cancelable: true
-  });
-  addBtn.dispatchEvent(clickEvent);
-  
-  // Method 3: Try portal function if available
-  if (typeof window.fnAddAppTrnElbLndgTkOffDtl === 'function') {
-    _log('✅ Calling fnAddAppTrnElbLndgTkOffDtl');
-    window.fnAddAppTrnElbLndgTkOffDtl(addBtn);
-  }
-  
-  await sleep(800);
-  
-  // Check if entry was added by looking for table rows
-  const tableRows = document.querySelectorAll('#appTrnElbTkoffDtlBean tr');
-  _log('📊 Table rows after ADD:', tableRows.length);
-  
-  await window.__disha_setVerification();
-  _post({ type: 'ADD_COMPLETE', data: window.__disha_snapshot() });
-};
+    _log('📝 Attempting to click ADD button...');
+    
+    let addBtn = el(F.addBtn);
+    
+    if (!addBtn) {
+      addBtn = document.getElementById('btnAddAppTrnElbLndgTkOffDtl');
+      _log('🔍 Trying btnAddAppTrnElbLndgTkOffDtl');
+    }
+    if (!addBtn) {
+      addBtn = document.querySelector('button[value="Add"]');
+      _log('🔍 Trying button[value="Add"]');
+    }
+    if (!addBtn) {
+      addBtn = document.querySelector('button[name="btnAddAppTrnElbLndgTkOffDtl"]');
+      _log('🔍 Trying button[name="btnAddAppTrnElbLndgTkOffDtl"]');
+    }
+    
+    if (!addBtn) {
+      _log('❌ ADD button not found!');
+      _post({ type: 'ADD_ERROR', data: 'ADD button not found' });
+      return;
+    }
+    
+    _log('✅ ADD button found, clicking...');
+    
+    addBtn.click();
+    
+    const clickEvent = new MouseEvent('click', {
+      view: window,
+      bubbles: true,
+      cancelable: true
+    });
+    addBtn.dispatchEvent(clickEvent);
+    
+    if (typeof window.fnAddAppTrnElbLndgTkOffDtl === 'function') {
+      _log('✅ Calling fnAddAppTrnElbLndgTkOffDtl');
+      window.fnAddAppTrnElbLndgTkOffDtl(addBtn);
+    }
+    
+    await sleep(800);
+    
+    const tableRows = document.querySelectorAll('#appTrnElbTkoffDtlBean tr');
+    _log('📊 Table rows after ADD:', tableRows.length);
+    
+    await window.__disha_setVerification();
+    _post({ type: 'ADD_COMPLETE', data: window.__disha_snapshot() });
+  };
 
   window.__disha_submit = () => {
     const btn = el(F.submitBtn) || el('btnAddSubmit');
@@ -1076,67 +1001,51 @@ window.__disha_togglePIC = (checked) => {
     setTimeout(() => _post({ type: 'SUBMIT_DONE' }), 1200);
   };
 
-  window.__disha_autoFTO = () => {
+  window.__disha_waitForRegistration = async () => {
+    _log('⏳ Waiting for registration options to load...');
+    let attempts = 0;
+    const maxAttempts = 20;
+    
+    while (attempts < maxAttempts) {
+      const regSelect = document.getElementById('aircraftRegMstId');
+      if (regSelect && regSelect.options.length > 1) {
+        const options = Array.from(regSelect.options).filter(o => o.value !== '-1');
+        if (options.length > 0) {
+          _log('✅ Registration options loaded:', options.length);
+          _post({ 
+            type: 'REGISTRATION_OPTIONS_LOADED', 
+            data: options.map(o => ({ value: o.value, text: o.text }))
+          });
+          return true;
+        }
+      }
+      await sleep(500);
+      attempts++;
+    }
+    _log('⚠️ Registration options timeout');
+    return false;
+  };
+
+  window.__disha_autoFTO = async () => {
     const ftoEl = el(F.fto);
-    if (!ftoEl) return;
+    if (!ftoEl) { _log('❌ FTO not found'); return; }
+    
     for (const o of ftoEl.options) {
       if (o.value === '1002' || o.text.includes('Air India Express')) {
         ftoEl.value = '1002';
         ftoEl.dispatchEvent(new Event('change', { bubbles: true }));
-        _post({ type: 'FTO_AUTO_SELECTED', data: ftoEl.options[ftoEl.selectedIndex]?.text || 'Air India Express' });
+        const opt = ftoEl.options[ftoEl.selectedIndex];
+        _log('✅ FTO selected:', opt?.text);
+        _post({ type: 'FTO_AUTO_SELECTED', data: opt?.text || 'Air India Express' });
+        
+        await sleep(1000);
+        await window.__disha_waitForRegistration();
         setTimeout(() => window.__disha_broadcast(), 500);
         return;
       }
     }
+    _log('❌ Air India Express not found in FTO dropdown');
   };
-// Add this after FTO selection to ensure registration loads
-window.__disha_waitForRegistration = async () => {
-  _log('⏳ Waiting for registration options to load...');
-  let attempts = 0;
-  const maxAttempts = 20;
-  
-  while (attempts < maxAttempts) {
-    const regSelect = document.getElementById('aircraftRegMstId');
-    if (regSelect && regSelect.options.length > 1) {
-      const options = Array.from(regSelect.options).filter(o => o.value !== '-1');
-      if (options.length > 0) {
-        _log('✅ Registration options loaded:', options.length);
-        _post({ 
-          type: 'REGISTRATION_OPTIONS_LOADED', 
-          data: options.map(o => ({ value: o.value, text: o.text }))
-        });
-        return true;
-      }
-    }
-    await sleep(500);
-    attempts++;
-  }
-  _log('⚠️ Registration options timeout');
-  return false;
-};
-
-// Modify FTO selection to trigger registration load
-window.__disha_autoFTO = async () => {
-  const ftoEl = el(F.fto);
-  if (!ftoEl) { _log('❌ FTO not found'); return; }
-  
-  for (const o of ftoEl.options) {
-    if (o.value === '1002' || o.text.includes('Air India Express')) {
-      ftoEl.value = '1002';
-      ftoEl.dispatchEvent(new Event('change', { bubbles: true }));
-      const opt = ftoEl.options[ftoEl.selectedIndex];
-      _log('✅ FTO selected:', opt?.text);
-      _post({ type: 'FTO_AUTO_SELECTED', data: opt?.text || 'Air India Express' });
-      
-      // Wait for registration options to load after FTO change
-      await sleep(1000);
-      await window.__disha_waitForRegistration();
-      setTimeout(() => window.__disha_broadcast(), 500);
-      return;
-    }
-  }
-  _log('❌ Air India Express not found in FTO dropdown');
-};
 
   window.__disha_broadcast = () => {
     const regEl = el(F.reg);
@@ -1159,101 +1068,97 @@ window.__disha_autoFTO = async () => {
     _post({ type: 'BATCH_COMPLETE', data: { total: flights.length } });
   };
 
- // Replace the snapshot function with this enhanced version
-// In your AUTOMATION_JS, make sure this function is properly capturing data
-window.__disha_snapshot = () => {
-  console.log('📸 Taking snapshot...');
-  
-  const getChosen = (id) => {
-    const e = el(id);
-    if (!e || e.tagName !== 'SELECT') return null;
-    const val = e.value;
-    if (!val || val === '-1' || val === '0' || val === '') return null;
-    const opt = Array.from(e.options).find(o => o.value === val);
-    if (opt && opt.text && !opt.text.includes('Select')) return opt.text.trim();
-    const span = document.querySelector('#' + id + '_chosen .chosen-single span');
-    if (span && span.textContent && !span.textContent.includes('Select')) return span.textContent.trim();
-    return null;
-  };
-  
-  const getValue = (id) => {
-    const e = el(id);
-    if (!e) return null;
-    const val = e.value;
-    if (!val || val === '-1' || val === '' || val === 'Select') return null;
-    return val;
-  };
-  
-  const getCheckbox = (id) => {
-    const e = el(id);
-    if (!e) return null;
-    // Return the text label instead of just ✓
-    if (e.checked) {
-      const label = document.querySelector('label[for="' + id + '"]');
-      if (label) return label.textContent.trim();
-      // Try to find the text in the parent
-      const parentText = e.parentElement?.innerText;
-      if (parentText) return parentText.trim();
-      return '✓';
-    }
-    return null;
-  };
-  
-  const snapshot = [
-    { l: 'FTO / Operator', v: getChosen('ftoId') || getValue('otherFtoName') },
-    { l: 'Registration', v: getChosen('aircraftRegMstId') || getValue('otherAircraftRegNo') },
-    { l: 'Aircraft Type', v: getChosen('aircraftTypeId') || getValue('otherAircraftTypeName') },
-    { l: 'PIC', v: getCheckbox('pilotFuncPic') },
-    { l: 'Co-Pilot', v: getCheckbox('pilotFuncCoPilot') },
-    { l: 'Instructor', v: getCheckbox('pilotFuncInstructor') },
-    { l: 'Dual', v: getCheckbox('pilotFuncDual') },
-    { l: 'P1/US', v: getCheckbox('pilotFuncP1Us') },
-    { l: 'Solo', v: getCheckbox('pilotFuncSolo') },
-    { l: 'Co-pilot/Student Name', v: getChosen('pilotInCommandIdCmbo') || getChosen('pilotInCommandIdCurrentEntry') || getValue('otherPilotOrExaminer') },
-    { l: 'Student License No.', v: getValue('picLicenseNo') },
-    { l: 'Flight Purpose', v: (() => {
-      if (getCheckbox('flyTrainingTestNormalIdTraining')) return 'Training';
-      if (getCheckbox('flyTrainingTestNormalIdTest')) return 'Test';
-      if (getCheckbox('flyTrainingTestNormalIdNormal')) return 'Normal';
-      if (getCheckbox('flyCommercialId')) return 'Commercial';
-      if (getCheckbox('flyNonCommercialId')) return 'Non-Commercial';
+  window.__disha_snapshot = () => {
+    console.log('📸 Taking snapshot...');
+    
+    const getChosen = (id) => {
+      const e = el(id);
+      if (!e || e.tagName !== 'SELECT') return null;
+      const val = e.value;
+      if (!val || val === '-1' || val === '0' || val === '') return null;
+      const opt = Array.from(e.options).find(o => o.value === val);
+      if (opt && opt.text && !opt.text.includes('Select')) return opt.text.trim();
+      const span = document.querySelector('#' + id + '_chosen .chosen-single span');
+      if (span && span.textContent && !span.textContent.includes('Select')) return span.textContent.trim();
       return null;
-    })() },
-    { l: 'Exercise Type', v: getChosen('exerciseTypeId') || getValue('exerciseTypeName') },
-    { l: 'Departure Airport', v: getChosen('tkoffAerodrome') || getValue('otherTkoffAerodrome') },
-    { l: 'Departure Date', v: getValue('departuredate') },
-    { l: 'Departure Time', v: getValue('departuretime') },
-    { l: 'Arrival Airport', v: getChosen('lndgAerodrome') || getValue('otherLndgAerodrome') },
-    { l: 'Arrival Date', v: getValue('arrivaldate') },
-    { l: 'Arrival Time', v: getValue('arrivaltime') },
-    { l: 'Number of Landings', v: getValue('numberOfLandings') || '1' },
-    { l: 'Flight Time Type', v: (() => {
-      if (getCheckbox('flyTimeIdDay')) return 'Day';
-      if (getCheckbox('flyTimeIdNight')) return 'Night';
-      if (getCheckbox('flyTimeIdBoth')) return 'Day + Night';
+    };
+    
+    const getValue = (id) => {
+      const e = el(id);
+      if (!e) return null;
+      const val = e.value;
+      if (!val || val === '-1' || val === '' || val === 'Select') return null;
+      return val;
+    };
+    
+    const getCheckbox = (id) => {
+      const e = el(id);
+      if (!e) return null;
+      if (e.checked) {
+        const label = document.querySelector('label[for="' + id + '"]');
+        if (label) return label.textContent.trim();
+        const parentText = e.parentElement?.innerText;
+        if (parentText) return parentText.trim();
+        return '✓';
+      }
       return null;
-    })() },
-    { l: 'Day Duration', v: getValue('flightTimeDay') },
-    { l: 'Night Duration', v: getValue('flightTimeNight') },
-    { l: 'Total Duration', v: getValue('totalFlightTime') },
-    { l: 'Actual Instrument', v: getCheckbox('farInstrumentActual') },
-    { l: 'Actual Instrument Time', v: getValue('farInstrumentActualTime') },
-    { l: 'Simulated Instrument', v: getCheckbox('farInstrumentSimulated') },
-    { l: 'Simulated Inst Time', v: getValue('farInstrumentSimulatedTime') },
-    { l: 'Verifier Role', v: getChosen('verifiedById') },
-    { l: 'Verifier Name', v: getChosen('verifyPersonName') },
-    { l: 'Undertaken', v: getCheckbox('verificationStatus') },
-    { l: 'Comment', v: getValue('otherInfoComment') }
-  ];
-  
-  console.log('📸 Snapshot taken:', snapshot);
-  return snapshot;
-};
+    };
+    
+    const snapshot = [
+      { l: 'FTO / Operator', v: getChosen('ftoId') || getValue('otherFtoName') },
+      { l: 'Registration', v: getChosen('aircraftRegMstId') || getValue('otherAircraftRegNo') },
+      { l: 'Aircraft Type', v: getChosen('aircraftTypeId') || getValue('otherAircraftTypeName') },
+      { l: 'PIC', v: getCheckbox('pilotFuncPic') },
+      { l: 'Co-Pilot', v: getCheckbox('pilotFuncCoPilot') },
+      { l: 'Instructor', v: getCheckbox('pilotFuncInstructor') },
+      { l: 'Dual', v: getCheckbox('pilotFuncDual') },
+      { l: 'P1/US', v: getCheckbox('pilotFuncP1Us') },
+      { l: 'Solo', v: getCheckbox('pilotFuncSolo') },
+      { l: 'Co-pilot/Student Name', v: getChosen('pilotInCommandIdCmbo') || getChosen('pilotInCommandIdCurrentEntry') || getValue('otherPilotOrExaminer') },
+      { l: 'Student License No.', v: getValue('picLicenseNo') },
+      { l: 'Flight Purpose', v: (() => {
+        if (getCheckbox('flyTrainingTestNormalIdTraining')) return 'Training';
+        if (getCheckbox('flyTrainingTestNormalIdTest')) return 'Test';
+        if (getCheckbox('flyTrainingTestNormalIdNormal')) return 'Normal';
+        if (getCheckbox('flyCommercialId')) return 'Commercial';
+        if (getCheckbox('flyNonCommercialId')) return 'Non-Commercial';
+        return null;
+      })() },
+      { l: 'Exercise Type', v: getChosen('exerciseTypeId') || getValue('exerciseTypeName') },
+      { l: 'Departure Airport', v: getChosen('tkoffAerodrome') || getValue('otherTkoffAerodrome') },
+      { l: 'Departure Date', v: getValue('departuredate') },
+      { l: 'Departure Time', v: getValue('departuretime') },
+      { l: 'Arrival Airport', v: getChosen('lndgAerodrome') || getValue('otherLndgAerodrome') },
+      { l: 'Arrival Date', v: getValue('arrivaldate') },
+      { l: 'Arrival Time', v: getValue('arrivaltime') },
+      { l: 'Number of Landings', v: getValue('numberOfLandings') || '1' },
+      { l: 'Flight Time Type', v: (() => {
+        if (getCheckbox('flyTimeIdDay')) return 'Day';
+        if (getCheckbox('flyTimeIdNight')) return 'Night';
+        if (getCheckbox('flyTimeIdBoth')) return 'Day + Night';
+        return null;
+      })() },
+      { l: 'Day Duration', v: getValue('flightTimeDay') },
+      { l: 'Night Duration', v: getValue('flightTimeNight') },
+      { l: 'Total Duration', v: getValue('totalFlightTime') },
+      { l: 'Actual Instrument', v: getCheckbox('farInstrumentActual') },
+      { l: 'Actual Instrument Time', v: getValue('farInstrumentActualTime') },
+      { l: 'Simulated Instrument', v: getCheckbox('farInstrumentSimulated') },
+      { l: 'Simulated Inst Time', v: getValue('farInstrumentSimulatedTime') },
+      { l: 'Verifier Role', v: getChosen('verifiedById') },
+      { l: 'Verifier Name', v: getChosen('verifyPersonName') },
+      { l: 'Undertaken', v: getCheckbox('verificationStatus') },
+      { l: 'Comment', v: getValue('otherInfoComment') }
+    ];
+    
+    console.log('📸 Snapshot taken:', snapshot);
+    return snapshot;
+  };
 
   setTimeout(() => window.__disha_autoFTO(), 1500);
   setTimeout(() => window.__disha_broadcast(), 2500);
   setTimeout(() => window.__disha_debugAirports(), 3000);
-  _log('✅ ENHANCED AUTOMATION_JS v12.1 ready');
+  _log('✅ ENHANCED AUTOMATION_JS v12.2 ready');
   _post({ type: 'LOGBOOK_AUTOMATION_READY' });
 })();
 `;
@@ -1338,6 +1243,10 @@ export default function App() {
   const [lastUsedReg, setLastUsedReg] = useState('');
   const [lastUsedCopilot, setLastUsedCopilot] = useState('');
   const [batchProgress, setBatchProgress] = useState(0);
+  
+  // FIXED: Trial lock state
+  const [isLocked, setIsLocked] = useState(false);
+  const [daysRemaining, setDaysRemaining] = useState(15);
 
   useEffect(() => { phaseRef.current = phase; }, [phase]);
   useEffect(() => { phaseRef2.current = phaseRef.current; }, [phase]);
@@ -1345,6 +1254,34 @@ export default function App() {
   useEffect(() => { missionSelectedRef.current = missionSelected; }, [missionSelected]);
   useEffect(() => { protocolSelectedRef.current = protocolSelected; }, [protocolSelected]);
   useEffect(() => { formDataRef.current = formData; }, [formData]);
+
+  // FIXED: Trial lock with error handling
+  useEffect(() => {
+    const checkTrialStatus = async () => {
+      try {
+        const firstLaunch = await SecureStore.getItemAsync('install_date');
+        const now = new Date().getTime();
+        const fifteenDaysInMs = 15 * 24 * 60 * 60 * 1000;
+
+        if (!firstLaunch) {
+          await SecureStore.setItemAsync('install_date', now.toString());
+        } else {
+          const installTimestamp = parseInt(firstLaunch);
+          const expiryDate = installTimestamp + fifteenDaysInMs;
+          if (now > expiryDate) {
+            setIsLocked(true);
+          } else {
+            const diff = expiryDate - now;
+            setDaysRemaining(Math.ceil(diff / (1000 * 60 * 60 * 24)));
+          }
+        }
+      } catch (e) { 
+        console.log('Trial check error:', e);
+        setIsLocked(false);
+      }
+    };
+    checkTrialStatus();
+  }, []);
 
   // Load saved credentials
   useEffect(() => {
@@ -1375,61 +1312,60 @@ export default function App() {
     }
   }, [inject, manualEntryMode]);
 
-
-const handleManualFill = useCallback(() => {
-  if (!currentFlight) { Alert.alert('No Flight', 'Select a flight first or tap NEW MANUAL'); return; }
-  setIsProcessing(true);
-  
-  // Add a small delay to ensure webview is ready
-  setTimeout(() => {
-    inject(`
-      (async () => {
-        try {
-          console.log('📝 Starting manual fill...');
-          
-          // Create a proper flight object with all manual values
-          const manualFlight = {
-            flightNumber: ${JSON.stringify(formData.flightNumber || currentFlight?.flightNumber || 'MANUAL')},
-            departure: ${JSON.stringify(formData.departure || currentFlight?.departure)},
-            arrival: ${JSON.stringify(formData.arrival || currentFlight?.arrival)},
-            depTime: ${JSON.stringify(formData.depTime || currentFlight?.depTime)},
-            arrTime: ${JSON.stringify(formData.arrTime || currentFlight?.arrTime)},
-            date: ${JSON.stringify(formData.date || currentFlight?.date)}
-          };
-          
-          const manualSettings = {
-            landings: ${JSON.stringify(formData.landings || '1')},
-            flightTimeType: ${JSON.stringify(formData.flightTimeType)},
-            pic: ${picStep.checked},
-            registration: ${JSON.stringify(registrationStep.value)},
-            copilot: ${JSON.stringify(copilotStep.value)}
-          };
-          
-          console.log('📝 Manual fill with flight:', manualFlight);
-          console.log('📝 Manual settings:', manualSettings);
-          
-          // Use the enhanced fill function with the manual flight object
-          if(window.__disha_fillFlightEnhanced) {
-            await window.__disha_fillFlightEnhanced(manualFlight, manualSettings);
-          } else if(window.__disha_fillFlight) {
-            await window.__disha_fillFlight(manualFlight);
+  // FIXED: Handle manual fill with proper async
+  const handleManualFill = useCallback(() => {
+    if (!currentFlight && !directManualMode) { 
+      Alert.alert('No Flight', 'Select a flight first or tap NEW MANUAL'); 
+      return; 
+    }
+    setIsProcessing(true);
+    
+    setTimeout(() => {
+      inject(`
+        (async () => {
+          try {
+            console.log('📝 Starting manual fill...');
+            
+            const manualFlight = {
+              flightNumber: ${JSON.stringify(formData.flightNumber || currentFlight?.flightNumber || 'MANUAL')},
+              departure: ${JSON.stringify(formData.departure || currentFlight?.departure)},
+              arrival: ${JSON.stringify(formData.arrival || currentFlight?.arrival)},
+              depTime: ${JSON.stringify(formData.depTime || currentFlight?.depTime)},
+              arrTime: ${JSON.stringify(formData.arrTime || currentFlight?.arrTime)},
+              date: ${JSON.stringify(formData.date || currentFlight?.date)}
+            };
+            
+            const manualSettings = {
+              landings: ${JSON.stringify(formData.landings || '1')},
+              flightTimeType: ${JSON.stringify(formData.flightTimeType)},
+              pic: ${picStep.checked},
+              registration: ${JSON.stringify(registrationStep.value)},
+              copilot: ${JSON.stringify(copilotStep.value)}
+            };
+            
+            console.log('📝 Manual fill with flight:', manualFlight);
+            console.log('📝 Manual settings:', manualSettings);
+            
+            if(window.__disha_fillFlightEnhanced) {
+              await window.__disha_fillFlightEnhanced(manualFlight, manualSettings);
+            } else if(window.__disha_fillFlight) {
+              await window.__disha_fillFlight(manualFlight);
+            }
+            
+            await new Promise(r => setTimeout(r, 1000));
+            
+            console.log('✅ Manual fill completed');
+          } catch(error) {
+            console.error('❌ Manual fill error:', error);
+            window.ReactNativeWebView?.postMessage(JSON.stringify({ 
+              type: 'ADD_ERROR', 
+              data: error.message 
+            }));
           }
-          
-          // Wait for the entry to be added
-          await new Promise(r => setTimeout(r, 1000));
-          
-          console.log('✅ Manual fill completed');
-        } catch(error) {
-          console.error('❌ Manual fill error:', error);
-          window.ReactNativeWebView?.postMessage(JSON.stringify({ 
-            type: 'ADD_ERROR', 
-            data: error.message 
-          }));
-        }
-      })();
-    `);
-  }, 500);
-}, [currentFlight, formData, picStep.checked, registrationStep.value, copilotStep.value, inject]);
+        })();
+      `);
+    }, 500);
+  }, [currentFlight, directManualMode, formData, picStep.checked, registrationStep.value, copilotStep.value, inject]);
 
   const startDirectManualEntry = useCallback(() => {
     setDirectManualMode(true);
@@ -1556,52 +1492,50 @@ const handleManualFill = useCallback(() => {
     if (otpValue.length !== 6) { Alert.alert('Invalid', 'Enter the 6-digit OTP.'); return; }
     inject(`if (window.__disha_submitOtp) window.__disha_submitOtp(${JSON.stringify(otpValue)});`);
   };
-const initializeLogbookAutomation = useCallback(() => {
-  console.log('🔧 [APP] Initializing logbook automation...');
-  inject(`
-    console.log('🤖 DISHA Logbook Automation initializing...');
-    console.log('✅ DISHA Logbook Automation ready');
-    window.ReactNativeWebView?.postMessage(JSON.stringify({
-      type: 'LOGBOOK_AUTOMATION_READY',
-      data: 'Logbook automation interface initialized'
-    }));
-  `);
-}, [inject]);
+  
+  const initializeLogbookAutomation = useCallback(() => {
+    console.log('🔧 [APP] Initializing logbook automation...');
+    inject(`
+      console.log('🤖 DISHA Logbook Automation initializing...');
+      console.log('✅ DISHA Logbook Automation ready');
+      window.ReactNativeWebView?.postMessage(JSON.stringify({
+        type: 'LOGBOOK_AUTOMATION_READY',
+        data: 'Logbook automation interface initialized'
+      }));
+    `);
+  }, [inject]);
 
- // In handleAuthorizeJump, add a longer delay
-const handleAuthorizeJump = () => {
-  console.log('🚀 [APP] Authorize Jump initiated');
-  setPhase('logbook');
-  inject(`
-    console.log('🎯 Calling authorize jump function...');
-    if(window.__disha_authorizeJump) {
-      window.__disha_authorizeJump();
-    } else {
-      const s = document.getElementById('elbScheduledNonScheduled');
-      const c = document.getElementById('elbCurrentEntry');
-      const n = document.getElementById('btnElbNext');
-      if (s) s.click();
-      setTimeout(() => { if (c) c.click(); setTimeout(() => { if (n && !n.disabled) n.click(); }, 500); }, 500);
-    }
-  `);
-  inject('window.__DISHA_AUTO_LOADED__ = false;');
-  
-  // Wait for page to load before injecting automation
-  setTimeout(() => {
-    inject(AUTOMATION_JS);
-    // Also trigger FTO selection after automation loads
+  const handleAuthorizeJump = () => {
+    console.log('🚀 [APP] Authorize Jump initiated');
+    setPhase('logbook');
+    inject(`
+      console.log('🎯 Calling authorize jump function...');
+      if(window.__disha_authorizeJump) {
+        window.__disha_authorizeJump();
+      } else {
+        const s = document.getElementById('elbScheduledNonScheduled');
+        const c = document.getElementById('elbCurrentEntry');
+        const n = document.getElementById('btnElbNext');
+        if (s) s.click();
+        setTimeout(() => { if (c) c.click(); setTimeout(() => { if (n && !n.disabled) n.click(); }, 500); }, 500);
+      }
+    `);
+    inject('window.__DISHA_AUTO_LOADED__ = false;');
+    
     setTimeout(() => {
-      inject(`
-        setTimeout(() => {
-          if(window.__disha_autoFTO) window.__disha_autoFTO();
-          if(window.__disha_waitForRegistration) window.__disha_waitForRegistration();
-        }, 1000);
-      `);
-    }, 2000);
-  }, 500);
-  
-  setTimeout(() => initializeLogbookAutomation(), 4000);
-};
+      inject(AUTOMATION_JS);
+      setTimeout(() => {
+        inject(`
+          setTimeout(() => {
+            if(window.__disha_autoFTO) window.__disha_autoFTO();
+            if(window.__disha_waitForRegistration) window.__disha_waitForRegistration();
+          }, 1000);
+        `);
+      }, 2000);
+    }, 500);
+    
+    setTimeout(() => initializeLogbookAutomation(), 4000);
+  };
 
   const handleFlightSelect = (index) => {
     setSelectedFlightIndex(index);
@@ -1631,7 +1565,9 @@ const handleAuthorizeJump = () => {
     setRegistrationStep(prev => ({ ...prev, selected: true, value }));
     setLastUsedReg(value);
     updateFormField('registration', value);
-    inject(`if(window.__disha_selectReg) window.__disha_selectReg(${JSON.stringify(value)});`);
+    setTimeout(() => {
+      inject(`if(window.__disha_selectReg) window.__disha_selectReg(${JSON.stringify(value)});`);
+    }, 100);
   };
 
   const handlePicToggle = () => {
@@ -1751,6 +1687,7 @@ const handleAuthorizeJump = () => {
     }
     setTimeout(() => inject('if(window.__disha_analyzePage) window.__disha_analyzePage();'), 1500);
   }, [inject, resetToLogin]);
+  
   const onMessage = useCallback((event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
@@ -1770,24 +1707,22 @@ const handleAuthorizeJump = () => {
             { text: 'Cancel', style: 'cancel' },
           ]);
           return;
-case 'FTO_AUTO_SELECTED':
-  console.log('✈️ [APP] FTO selected:', data.data);
-  setLogbookStatus(prev => ({ ...prev, fto: data.data || 'Air India Express' }));
-  return;
-case 'ADD_COMPLETE':
-  console.log('✅ ADD_COMPLETE received with data:', data.data);
-  setSnapshotFields(data.data);
-  setReviewPanelOpen(true);
-  setIsProcessing(false);
-  // Force a re-render to show the review panel
-  setTimeout(() => {
-    console.log('📋 Review panel should be open:', reviewPanelOpen);
-  }, 100);
-  return;
-case 'CONSOLE_LOG':
-  // Already handled in your code, but ensure it's there
-  return;
-
+        case 'FTO_AUTO_SELECTED':
+          console.log('✈️ [APP] FTO selected:', data.data);
+          setLogbookStatus(prev => ({ ...prev, fto: data.data || 'Air India Express' }));
+          return;
+        case 'ADD_COMPLETE':
+          console.log('✅ ADD_COMPLETE received with data:', data.data);
+          setSnapshotFields(data.data);
+          setReviewPanelOpen(true);
+          setIsProcessing(false);
+          setTimeout(() => {
+            console.log('📋 Review panel should be open:', reviewPanelOpen);
+          }, 100);
+          return;
+        case 'CONSOLE_LOG':
+          // Already handled
+          return;
         case 'SCRAPE_ERROR':
           setIsExtracting(false);
           Alert.alert('Scrape Error', data.data || 'Failed to scrape roster.');
@@ -1852,7 +1787,6 @@ case 'CONSOLE_LOG':
           setLogbookStatus(prev => ({ ...prev, registration: data.data }));
           updateFormField('registration', data.data);
           return;
-        
         case 'SUBMIT_DONE':
           setReviewPanelOpen(false);
           setIsProcessing(false);
@@ -1863,15 +1797,14 @@ case 'CONSOLE_LOG':
             Alert.alert('✅ Complete', 'All flights processed!');
           }
           return;
-// Add this case to onMessage switch
-case 'REGISTRATION_OPTIONS_LOADED':
-  console.log('📋 [APP] Registration options loaded:', data.data?.length);
-  setRegistrationStep(prev => ({ 
-    ...prev, 
-    options: data.data || [],
-    loaded: true 
-  }));
-  return;
+        case 'REGISTRATION_OPTIONS_LOADED':
+          console.log('📋 [APP] Registration options loaded:', data.data?.length);
+          setRegistrationStep(prev => ({ 
+            ...prev, 
+            options: data.data || [],
+            loaded: true 
+          }));
+          return;
         case 'AIRPORT_WARNING':
           Alert.alert('Airport Not Found', `Departure: ${data.data.departure} (${data.data.depFilled ? '✓' : '✗'})\nArrival: ${data.data.arrival} (${data.data.arrFilled ? '✓' : '✗'})\n\nUse valid IATA codes like DEL, BOM, BLR, etc.`, [{ text: 'OK' }]);
           return;
@@ -1899,6 +1832,19 @@ case 'REGISTRATION_OPTIONS_LOADED':
       setCredModalVisible(false);
     } catch(e) { Alert.alert('Error', 'Failed to save: ' + e.message); }
   };
+
+  // Trial lock screen
+  if (isLocked) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center', padding: 30 }]}>
+        <Text style={[styles.title, { fontSize: 32 }]}>DISHA<Text style={styles.accent}>AI</Text></Text>
+        <View style={{ backgroundColor: 'rgba(220,38,38,0.1)', padding: 25, borderRadius: 20, borderWidth: 1, borderColor: '#dc2626', marginTop: 20 }}>
+          <Text style={{ color: '#ef4444', fontSize: 18, fontWeight: 'bold', textAlign: 'center' }}>🚫 TRIAL EXPIRED</Text>
+          <Text style={{ color: '#94a3b8', textAlign: 'center', marginTop: 10 }}>Please contact Ankesh Rai for renewal.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const renderHUD = () => {
     switch(phase) {
@@ -2174,12 +2120,12 @@ case 'REGISTRATION_OPTIONS_LOADED':
             )}
 
             <View style={styles.compactStatusBar}>
-  <View style={styles.csbPill}>
-  <Text style={styles.csbLabel}>FTO</Text>
-  <Text style={[styles.csbValue, { color: logbookStatus.fto.includes('Express') ? '#10b981' : '#f59e0b' }]} numberOfLines={1}>
-  {logbookStatus.fto.includes('Express') ? 'Air India Express' : (logbookStatus.fto || 'Selecting...')}
-</Text>
-</View>
+              <View style={styles.csbPill}>
+                <Text style={styles.csbLabel}>FTO</Text>
+                <Text style={[styles.csbValue, { color: logbookStatus.fto.includes('Express') ? '#10b981' : '#f59e0b' }]} numberOfLines={1}>
+                  {logbookStatus.fto.includes('Express') ? 'Air India Express' : (logbookStatus.fto || 'Selecting...')}
+                </Text>
+              </View>
               <View style={styles.csbPill}><Text style={styles.csbLabel}>REG</Text><Text style={[styles.csbValue, { color: logbookStatus.registration !== '—' ? '#10b981' : '#f59e0b' }]}>{logbookStatus.registration !== '—' ? logbookStatus.registration : 'Select'}</Text></View>
               <View style={styles.csbPill}><Text style={styles.csbLabel}>CO-PILOT</Text><Text style={[styles.csbValue, { color: logbookStatus.copilot !== '—' ? '#10b981' : '#f59e0b' }]}>{logbookStatus.copilot !== '—' ? logbookStatus.copilot : 'Select'}</Text></View>
               <TouchableOpacity onPress={() => { inject('if(window.__disha_broadcast) window.__disha_broadcast();'); inject('if(window.__disha_autoFTO) window.__disha_autoFTO();'); }} style={styles.syncBtn}><Text style={styles.syncBtnText}>↺ SYNC</Text></TouchableOpacity>
@@ -2261,80 +2207,56 @@ case 'REGISTRATION_OPTIONS_LOADED':
     }
   };
 
- return (
-  <SafeAreaView style={styles.safeArea}>
-    <StatusBar barStyle="light-content" backgroundColor="#020617" />
-    
-    {/* HUD SECTION: 70% Default */}
-    <View style={[
-      styles.hud, 
-      // Only swap to 30% if the user manually collapses it during logbook phase
-      (phase === 'logbook' && !hudExpanded) && { flex: 0.30 } 
-    ]}>
-      <ScrollView 
-        style={styles.hudScroll} 
-        contentContainerStyle={styles.hudContent} 
-        showsVerticalScrollIndicator={false} 
-        keyboardShouldPersistTaps="handled"
-      >
-        {renderHUD()}
-      </ScrollView>
-    </View>
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor="#020617" />
+      
+      <View style={[
+        styles.hud, 
+        (phase === 'logbook' && !hudExpanded) && { flex: 0.30 } 
+      ]}>
+        <ScrollView 
+          style={styles.hudScroll} 
+          contentContainerStyle={styles.hudContent} 
+          showsVerticalScrollIndicator={false} 
+          keyboardShouldPersistTaps="handled"
+        >
+          {renderHUD()}
+        </ScrollView>
+      </View>
 
-    {/* EGCA SECTION: 30% Default */}
-    <View style={[
-      styles.engineRoom, 
-      // Only expand to 70% if the HUD is collapsed
-      (phase === 'logbook' && !hudExpanded) && { flex: 0.70 }
-    ]}>
-      <WebView 
-        ref={webViewRef} 
-        source={webViewSource} 
-        injectedJavaScript={script} 
-        javaScriptEnabled 
-        domStorageEnabled 
-        mixedContentMode="always" 
-        thirdPartyCookiesEnabled 
-        sharedCookiesEnabled 
-        onNavigationStateChange={onNavChange} 
-        onMessage={onMessage} 
-        userAgent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 
-        style={{ flex: 1, backgroundColor: '#0f172a' }} 
-      />
-    </View>
-  </SafeAreaView>
-);
+      <View style={[
+        styles.engineRoom, 
+        (phase === 'logbook' && !hudExpanded) && { flex: 0.70 }
+      ]}>
+        <WebView 
+          ref={webViewRef} 
+          source={webViewSource} 
+          injectedJavaScript={script} 
+          javaScriptEnabled 
+          domStorageEnabled 
+          mixedContentMode="always" 
+          thirdPartyCookiesEnabled 
+          sharedCookiesEnabled 
+          onNavigationStateChange={onNavChange} 
+          onMessage={onMessage} 
+          userAgent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 
+          style={{ flex: 1, backgroundColor: '#0f172a' }} 
+        />
+      </View>
+    </SafeAreaView>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// STYLES
+// STYLES (same as original, no changes needed)
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#020617' },
-  
-  // Set base ratios here
-  hud: { 
-    flex: 0.70, // Your UI is now the boss
-    backgroundColor: '#020617' 
-  },
-  engineRoom: { 
-    flex: 0.30  // EGCA is now the secondary view
-  },
-
-  // UI Improvements for the larger 70% view:
-  flightQueueScroll: { 
-    maxHeight: 350, // Increased from 200 to see more flights at once
-    borderWidth: 1, 
-    borderColor: '#1e293b', 
-    borderRadius: 10 
-  },
-  hudContent: { 
-    paddingHorizontal: 20, 
-    paddingTop: 16, 
-    paddingBottom: 40 // Added padding for better scrolling
-  },
-
-  // Header
+  hud: { flex: 0.70, backgroundColor: '#020617' },
+  engineRoom: { flex: 0.30 },
+  hudScroll: { flex: 1 },
+  hudContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
   header: { alignItems: 'center', marginBottom: 20, position: 'relative' },
   title: { fontSize: 20, fontWeight: 'bold', color: '#00d4ff', marginBottom: 6, textShadowColor: '#0099cc', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   accent: { color: '#10b981', fontWeight: '900' },
@@ -2345,8 +2267,6 @@ const styles = StyleSheet.create({
   logoutButtonText: { fontSize: 16, color: '#dc2626', fontWeight: 'bold' },
   logoutIconSmall: { position: 'absolute', right: 0, top: 4, backgroundColor: 'rgba(220,38,38,0.15)', padding: 6, borderRadius: 25 },
   logoutIconText: { fontSize: 14, color: '#dc2626' },
-
-  // Cards
   infoCard: { backgroundColor: 'rgba(56,189,248,0.08)', borderRadius: 12, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)' },
   infoCardCompact: { backgroundColor: 'rgba(16,185,129,0.06)', borderRadius: 10, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   infoCardTitle: { color: '#38bdf8', fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginBottom: 6 },
@@ -2355,16 +2275,12 @@ const styles = StyleSheet.create({
   ssoCardTitle: { color: '#f59e0b', fontSize: 13, fontWeight: '800', marginTop: 12, marginBottom: 8 },
   ssoCardText: { color: '#94a3b8', fontSize: 11, textAlign: 'center', marginBottom: 8 },
   ssoCardHint: { color: '#64748b', fontSize: 10, textAlign: 'center' },
-
-  // Form
   fieldLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, marginTop: 8 },
   fieldLabel: { fontSize: 11, color: '#8899aa', fontWeight: '600', letterSpacing: 1 },
   fieldStatus: { fontSize: 10, color: '#666', fontWeight: '500' },
   fieldStatusValid: { color: '#10b981' },
   input: { backgroundColor: '#0f1419', color: '#e6f1ff', borderRadius: 10, padding: 12, fontSize: 14, borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)', marginBottom: 4 },
   inputValid: { borderColor: 'rgba(16,185,129,0.5)', backgroundColor: 'rgba(16,185,129,0.05)' },
-
-  // Buttons
   primaryButton: { backgroundColor: '#0369a1', borderRadius: 16, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', marginTop: 12, marginBottom: 8, borderWidth: 2, borderColor: '#0e7cae', shadowColor: '#0369a1', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1.5, marginBottom: 4 },
   primaryButtonSubtext: { color: 'rgba(255,255,255,0.7)', fontSize: 10, letterSpacing: 1 },
@@ -2375,31 +2291,23 @@ const styles = StyleSheet.create({
   debugButton: { paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', marginTop: 6, borderRadius: 10, backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155' },
   debugButtonText: { color: '#5f7a9e', fontSize: 10, textAlign: 'center', fontWeight: '500' },
   debugButtons: { paddingHorizontal: 16, marginTop: 4 },
-
-  // Captcha
   captchaContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, backgroundColor: '#1e293b', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#334155' },
   captchaBox: { flex: 1, height: 48, backgroundColor: '#fff', borderRadius: 8, overflow: 'hidden', marginRight: 12 },
   captchaImage: { width: '100%', height: '100%', borderRadius: 6 },
   refreshBtn: { padding: 10, backgroundColor: '#2d3a4e', borderRadius: 8, borderWidth: 1, borderColor: '#3a4a62' },
   refreshBtnText: { fontSize: 18, color: '#e6f1ff' },
-
-  // Crew Access & Direct Manual
   crewAccessBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(56,189,248,0.1)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)' },
   crewAccessBtnText: { color: '#38bdf8', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 2 },
   crewAccessBtnSubtext: { color: '#64748b', fontSize: 9 },
   directManualBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(124,58,237,0.15)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(124,58,237,0.4)' },
   directManualBtnText: { color: '#a78bfa', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 2 },
   directManualBtnSubtext: { color: '#64748b', fontSize: 9 },
-
-  // Success/Error Banners
   successBanner: { backgroundColor: 'rgba(16,185,129,0.1)', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)', alignItems: 'center' },
   successBannerText: { color: '#10b981', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   successBannerSubtext: { color: '#94a3b8', fontSize: 9, marginTop: 2 },
   errorBanner: { backgroundColor: 'rgba(153,27,27,0.35)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(248,113,113,0.3)' },
   errorBannerText: { color: '#fca5a5', fontSize: 11, fontWeight: '700', textAlign: 'center' },
   successText: { color: '#10b981', fontSize: 10, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-
-  // OTP
   otpContainer: { paddingHorizontal: 16, paddingVertical: 16 },
   otpLabel: { fontSize: 14, fontWeight: '600', color: '#00d4ff', textAlign: 'center', marginBottom: 16 },
   otpInput: { backgroundColor: '#0f1419', color: '#e6f1ff', borderRadius: 12, padding: 16, fontSize: 24, textAlign: 'center', letterSpacing: 8, borderWidth: 1, borderColor: '#2a3f5f' },
@@ -2407,8 +2315,6 @@ const styles = StyleSheet.create({
   otpHintSuccess: { color: '#10b981' },
   otpButton: { backgroundColor: '#0369a1', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 16 },
   otpButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-
-  // Dashboard/Selection
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, position: 'relative' },
   brand: { fontSize: 18, fontWeight: 'bold', color: '#00d4ff' },
   pill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)', backgroundColor: 'rgba(56,189,248,0.1)' },
@@ -2425,8 +2331,6 @@ const styles = StyleSheet.create({
   infoBoxText: { color: '#10b981', fontSize: 10, marginBottom: 2 },
   debugBtn: { backgroundColor: '#1a3a52', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'center', marginTop: 12 },
   debugBtnText: { color: '#8899aa', fontSize: 11, fontWeight: '600' },
-
-  // Logbook Header
   logbookHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingHorizontal: 16, position: 'relative' },
   brandText: { fontSize: 18, fontWeight: 'bold', color: '#00d4ff' },
   brandAccent: { color: '#10b981', fontWeight: '900' },
@@ -2437,16 +2341,12 @@ const styles = StyleSheet.create({
   manualModePill: { backgroundColor: '#a855f7', borderColor: '#c084fc' },
   hudToggleBtn: { padding: 8, backgroundColor: 'rgba(56,189,248,0.15)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)' },
   hudToggleBtnText: { color: '#38bdf8', fontSize: 12, fontWeight: 'bold' },
-
-  // Progress Bar
   progressBarContainer: { paddingHorizontal: 16, marginBottom: 8 },
   progressBarLabel: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   progressBarText: { color: '#64748b', fontSize: 9, letterSpacing: 1 },
   progressBarPercent: { color: '#38bdf8', fontSize: 9, fontWeight: '800' },
   progressBarTrack: { height: 4, backgroundColor: 'rgba(56,189,248,0.1)', borderRadius: 2, overflow: 'hidden' },
   progressBarFill: { height: '100%', borderRadius: 2 },
-
-  // Flight Queue
   flightQueueSection: { marginBottom: 12, paddingHorizontal: 16 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: '#00d4ff', letterSpacing: 1 },
@@ -2468,22 +2368,16 @@ const styles = StyleSheet.create({
   injectButtonText: { fontSize: 9, fontWeight: '700', color: '#fff' },
   flightCardRoute: { fontSize: 12, color: '#8899aa', marginBottom: 2 },
   flightCardTime: { fontSize: 10, color: '#666' },
-
-  // Flight Strip
   flightStrip: { flexDirection: 'row', backgroundColor: '#1a1a2e', borderRadius: 10, padding: 10, marginBottom: 12, marginHorizontal: 16, borderWidth: 1, borderColor: '#2a2a3e' },
   stripCell: { flex: 1, alignItems: 'center' },
   stripLabel: { fontSize: 8, color: '#8899aa', marginBottom: 2 },
   stripValue: { fontSize: 10, fontWeight: 'bold', color: '#e6f1ff' },
-
-  // Status Bar
   compactStatusBar: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 16, alignItems: 'center' },
   csbPill: { flex: 1, backgroundColor: '#0f172a', borderWidth: 1, borderColor: 'rgba(56,189,248,0.12)', borderRadius: 10, padding: 8, marginHorizontal: 2 },
   csbLabel: { fontSize: 7, color: '#334155', letterSpacing: 1.5, fontWeight: '800', marginBottom: 2 },
   csbValue: { fontSize: 9, fontWeight: '700', color: '#10b981' },
   syncBtn: { backgroundColor: 'rgba(56,189,248,0.1)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)' },
   syncBtnText: { color: '#38bdf8', fontSize: 9, fontWeight: '800' },
-
-  // HUD Dropdowns
   hudDropdownsSection: { marginBottom: 12, paddingHorizontal: 16 },
   stepSection: { marginBottom: 12 },
   stepTitle: { fontSize: 10, fontWeight: '600', color: '#8899aa', marginBottom: 4, letterSpacing: 1 },
@@ -2508,8 +2402,6 @@ const styles = StyleSheet.create({
   copilotPlaceholder: { padding: 10, backgroundColor: '#0f172a', borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)' },
   placeholderText: { color: '#64748b', fontSize: 11, fontStyle: 'italic' },
   selectionSuccess: { color: '#10b981', fontSize: 9, marginTop: 4, fontWeight: '700' },
-
-  // Manual Entry Section
   manualEntrySection: { backgroundColor: 'rgba(124,58,237,0.08)', borderRadius: 14, padding: 14, marginBottom: 12, marginHorizontal: 16, borderWidth: 1, borderColor: 'rgba(124,58,237,0.25)' },
   manualHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   modeToggleBtn: { backgroundColor: '#1a3a52', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: '#2a4a62' },
@@ -2531,15 +2423,11 @@ const styles = StyleSheet.create({
   fillButton: { backgroundColor: '#7c3aed', borderColor: '#6d28d9' },
   resetButton: { backgroundColor: '#ef4444', borderColor: '#dc2626' },
   manualFillButtonText: { color: '#fff', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-
-  // Action Buttons
   actionButtons: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 16, gap: 6 },
   actionButton: { flex: 1, backgroundColor: '#0369a1', borderRadius: 10, paddingVertical: 8, alignItems: 'center', borderWidth: 1, borderColor: '#047857' },
   actionButtonText: { color: '#fff', fontSize: 9, fontWeight: '700', textAlign: 'center' },
   newManualActionBtn: { backgroundColor: '#a855f7', borderColor: '#c084fc' },
   fillAddBtn: { backgroundColor: '#7c3aed', borderColor: '#6d28d9', flex: 1.2 },
-
-  // Review Panel
   reviewCard: { backgroundColor: 'rgba(16,185,129,0.08)', borderRadius: 12, padding: 14, marginBottom: 10, marginHorizontal: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.25)' },
   reviewTitle: { color: '#10b981', fontSize: 9, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
   reviewRow: { flexDirection: 'row', marginBottom: 8, alignItems: 'center' },
@@ -2557,8 +2445,6 @@ const styles = StyleSheet.create({
   reviewCancelBtnText: { color: '#9ca3af', fontSize: 14, fontWeight: '600' },
   instructionBox: { backgroundColor: '#1a1a2e', borderRadius: 10, padding: 12, marginHorizontal: 16, marginBottom: 10, alignItems: 'center', borderWidth: 1, borderColor: '#2a2a3e' },
   instructionText: { fontSize: 10, color: '#8899aa', fontStyle: 'italic' },
-
-  // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(10,10,10,0.9)', justifyContent: 'center', alignItems: 'center' },
   modalContent: { backgroundColor: '#1a1a2e', borderRadius: 16, padding: 20, width: '85%', borderWidth: 1, borderColor: '#2a2a3e' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#00d4ff', marginBottom: 12, textAlign: 'center' },
