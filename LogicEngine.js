@@ -1,15 +1,12 @@
-// LogicEngine.js — DISHA Navigation & Automation Engine v11 ELITE
-// All original logic preserved + upgraded with MutationObserver, retry logic,
-// elbCurrentEntry direct ID, authorizeJump guard, analyzePage, and AJAX form detection
+// LogicEngine.js — DISHA Navigation & Automation Engine v12 (Enhanced with Bidirectional Sync)
 
 export const getInjectedJS = () => {
   const script = `
 (function() {
   'use strict';
 
-  // ── Global guard: prevent duplicate injections ──
   if (window.dishaEngineLoaded) {
-    console.log("🛡️ DISHA Engine already loaded, skipping duplicate injection");
+    console.log('🛡️ DISHA Engine already loaded, skipping');
     return;
   }
   window.dishaEngineLoaded = true;
@@ -26,17 +23,14 @@ export const getInjectedJS = () => {
     _post({ type: 'CONSOLE_LOG', data: msg });
   };
 
-  // Patch console.log so all portal JS logs bridge to RN debugger
   const _origLog = console.log.bind(console);
   console.log = (...a) => { _origLog(...a); _log(...a); };
 
-  _log('🛡️ DISHA Engine v11 loading...');
+  _log('🛡️ DISHA Engine v12 loading...');
 
   // ─────────────────────────────────────────────
   // 1. UTILITIES
   // ─────────────────────────────────────────────
-
-  // forceClick — fires full mouse event sequence (bypasses portal event guards)
   const forceClick = (el) => {
     if (!el) return;
     ['mousedown', 'mouseup', 'click'].forEach(type =>
@@ -46,7 +40,6 @@ export const getInjectedJS = () => {
     );
   };
 
-  // fillField — native HTMLInputElement value setter (bypasses React synthetic event guards)
   const fillField = (el, value) => {
     if (!el) return;
     const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -58,278 +51,321 @@ export const getInjectedJS = () => {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
   // ─────────────────────────────────────────────
-  // 2. CAPTCHA EXTRACTION
+  // 2. CREWAI ROSTER SCRAPER
+  // ─────────────────────────────────────────────
+  window.__disha_scrapeRoster = async (fromDateStr, toDateStr) => {
+    _log('📋 Scraping roster from', fromDateStr, 'to', toDateStr);
+
+    const parseDate = (s) => {
+      const [d, m, y] = s.split('/').map(Number);
+      return new Date(y, m - 1, d);
+    };
+
+    const fromDate = parseDate(fromDateStr);
+    const toDate   = parseDate(toDateStr);
+
+    const toISO = (d) =>
+      d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+
+    const fromISO = toISO(fromDate);
+    const toISO_  = toISO(toDate);
+
+    _log('📋 Date range ISO:', fromISO, '->', toISO_);
+
+    const navigateToMonth = async (targetYear, targetMonth) => {
+      let attempts = 0;
+      while (attempts < 24) {
+        const heading = document.querySelector('h4[aria-label="Current Month"]');
+        if (!heading) { await sleep(500); attempts++; continue; }
+
+        const text = heading.textContent.trim();
+        const months = ['January','February','March','April','May','June',
+                        'July','August','September','October','November','December'];
+        const parts = text.split(' ');
+        const curMonth = months.indexOf(parts[0]);
+        const curYear  = parseInt(parts[1]);
+
+        if (curYear === targetYear && curMonth === targetMonth) {
+          _log('📅 Already on correct month:', text);
+          return true;
+        }
+
+        const diff = (targetYear - curYear) * 12 + (targetMonth - curMonth);
+        const btn = diff > 0
+          ? document.querySelector('button[aria-label="Next Month"]')
+          : document.querySelector('button[aria-label="Previous Month"]');
+
+        if (!btn) { _log('❌ Month nav button not found'); return false; }
+        btn.click();
+        await sleep(800);
+        attempts++;
+      }
+      return false;
+    };
+
+    const extractFlightsFromDOM = (minISO, maxISO) => {
+      const flights = [];
+
+      const dayCells = document.querySelectorAll('[data-testid^="sc-day-"]');
+      _log('📋 Day cells found:', dayCells.length);
+
+      dayCells.forEach(cell => {
+        const testId = cell.getAttribute('data-testid');
+        const dateStr = testId.replace('sc-day-', '');
+
+        if (dateStr < minISO || dateStr > maxISO) return;
+
+        const [yr, mo, dy] = dateStr.split('-');
+        const egcaDate = dy + '/' + mo + '/' + yr;
+
+        const flyEls = cell.querySelectorAll(
+          '.new-schedule-calendar-activity--FLY-FLY:not(.new-schedule-calendar-activity--FLY-DEADHEAD)'
+        );
+
+        flyEls.forEach(flyEl => {
+          const label     = flyEl.querySelector('.new-schedule-calendar-activity__LABEL')?.textContent?.trim();
+          const startApt  = flyEl.querySelector('.new-schedule-calendar-activity__START_AIRPORT')?.textContent?.trim();
+          const startTime = flyEl.querySelector('.new-schedule-calendar-activity__START_TIME')?.textContent?.trim();
+          const endTime   = flyEl.querySelector('.new-schedule-calendar-activity__END_TIME')?.textContent?.trim();
+          const endApt    = flyEl.querySelector('.new-schedule-calendar-activity__END_AIRPORT')?.textContent?.trim();
+
+          if (!label || !startApt || !startTime || !endTime || !endApt) return;
+          if (label === 'DHP' || label === 'DHD') return;
+
+          const cleanTime = (t) => t ? t.split('~')[0].trim().replace('.', ':') : '';
+
+          const flight = {
+            flightNumber: label,
+            departure:    startApt,
+            arrival:      endApt,
+            depTime:      cleanTime(startTime),
+            arrTime:      cleanTime(endTime),
+            date:         egcaDate,
+          };
+
+          _log('✈️ Found flight:', JSON.stringify(flight));
+          flights.push(flight);
+        });
+      });
+
+      return flights;
+    };
+
+    const allFlights = [];
+    let cur = new Date(fromDate.getFullYear(), fromDate.getMonth(), 1);
+    const end = new Date(toDate.getFullYear(), toDate.getMonth(), 1);
+
+    while (cur <= end) {
+      const ok = await navigateToMonth(cur.getFullYear(), cur.getMonth());
+      if (!ok) {
+        _log('❌ Could not navigate to month:', cur.getFullYear(), cur.getMonth());
+      } else {
+        await sleep(600);
+        const monthFlights = extractFlightsFromDOM(fromISO, toISO_);
+        _log('📊 Month flights found:', monthFlights.length);
+        allFlights.push(...monthFlights);
+      }
+      cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+    }
+
+    const seen = new Set();
+    const unique = allFlights.filter(f => {
+      const key = f.flightNumber + '_' + f.date;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    unique.sort((a, b) => {
+      const dateCompare = a.date.localeCompare(b.date);
+      if (dateCompare !== 0) return dateCompare;
+      return a.depTime.localeCompare(b.depTime);
+    });
+
+    _log('✅ Total unique flights scraped:', unique.length);
+    _post({ type: 'ROSTER_SCRAPED', data: unique });
+    return unique;
+  };
+
+  // ─────────────────────────────────────────────
+  // 2b. CREWAI SSO COMPLETION DETECTOR (Enhanced)
+  // ─────────────────────────────────────────────
+  (function detectCrewAIReady() {
+    const url = window.location.href;
+
+    if (!url.includes('caw-ai.crew.flightservices.cae.com')) return;
+
+    _log('🌐 CrewAI domain detected, URL:', url);
+
+    // Enhanced: Also match /load-data/ which appears during redirect
+    if (url.includes('/schedule') || url.includes('/calendar') || url.includes('/load-data')) {
+      _log('✅ CrewAI page ready (including load-data redirect)');
+      _post({ type: 'CREWAI_READY' });
+      return;
+    }
+
+    let ticks = 0;
+    const poll = setInterval(() => {
+      ticks++;
+      const curUrl = window.location.href;
+      const hasCalendar = document.querySelector('.new-schedule-calendar') ||
+                          document.querySelector('[data-testid^="sc-day-"]') ||
+                          curUrl.includes('/schedule') ||
+                          curUrl.includes('/load-data');
+
+      if (hasCalendar) {
+        clearInterval(poll);
+        _log('✅ CrewAI calendar ready after SSO');
+        _post({ type: 'CREWAI_READY' });
+        return;
+      }
+
+      if (ticks > 60) {
+        clearInterval(poll);
+        _log('⚠️ CrewAI ready timeout');
+        _post({ type: 'CREWAI_TIMEOUT' });
+      }
+    }, 500);
+  })();
+
+  // ─────────────────────────────────────────────
+  // 2c. CAPTCHA EXTRACTION
   // ─────────────────────────────────────────────
   window.extractCaptcha = () => {
     _log("🔍 Elite captcha extraction starting...");
 
-    // Elite 10-selector array (full coverage of EGCA captcha variations)
     const captchaSelectors = [
-      '#captcha',
-      'img[alt*="captcha"]',
-      'img[alt*="Captcha"]',
-      'img[src*="captcha"]',
-      'img[src*="Captcha"]',
-      '.captcha img',
-      '#captchaImg',
-      'img[id*="captcha"]',
-      'img[class*="captcha"]',
-      '#CaptchaImg'
+      '#captcha', 'img[alt*="captcha"]', 'img[alt*="Captcha"]',
+      'img[src*="captcha"]', 'img[src*="Captcha"]', '.captcha img',
+      '#captchaImg', 'img[id*="captcha"]', 'img[class*="captcha"]', '#CaptchaImg'
     ];
 
-    let captchaImg   = null;
-    let foundSelector = null;
+    let captchaImg = null, foundSelector = null;
 
-    // Primary selector scan
     for (const selector of captchaSelectors) {
       const testImg = document.querySelector(selector);
       if (testImg && testImg.src) {
-        captchaImg    = testImg;
-        foundSelector = selector;
-        _log("✅ Elite: Captcha found:", selector, "src:", testImg.src.substring(0, 80));
+        captchaImg = testImg; foundSelector = selector;
+        _log("✅ Captcha found:", selector);
         break;
       }
     }
 
-    // Full-image fallback scan
     if (!captchaImg) {
-      _log("🔍 Elite: Primary selectors missed — scanning all images");
-      const allImages = document.querySelectorAll('img');
-      _log("🔍 Elite: Total images on page:", allImages.length);
-      for (let i = 0; i < allImages.length; i++) {
-        const img   = allImages[i];
+      _log("🔍 Scanning all images for captcha...");
+      for (const img of document.querySelectorAll('img')) {
         const attrs = (img.src + ' ' + img.alt + ' ' + img.id + ' ' + img.className).toLowerCase();
         if (attrs.includes('captcha')) {
-          captchaImg    = img;
-          foundSelector = 'fallback-image-' + i;
-          _log("🔄 Elite: Fallback captcha found at index", i, "attrs:", attrs.substring(0, 80));
+          captchaImg = img; foundSelector = 'fallback';
+          _log("🔄 Fallback captcha found");
           break;
         }
       }
-
       if (!captchaImg) {
-        _log("❌ Elite: No captcha found after comprehensive scan");
+        _log("❌ No captcha found");
         _post({ type: 'captcha', error: 'No captcha found', timestamp: Date.now() });
         return;
       }
     }
 
-    // ── Extraction method 1: Canvas ──
-    const extractWithCanvas = (img) => {
-      return new Promise((resolve, reject) => {
-        try {
-          _log("🎨 Elite: Canvas extraction method");
-          const canvas = document.createElement('canvas');
-          const ctx    = canvas.getContext('2d');
-          const width  = img.naturalWidth  || img.width  || 200;
-          const height = img.naturalHeight || img.height || 60;
-          canvas.width  = width;
-          canvas.height = height;
-
-          if (img.complete && img.naturalWidth > 0) {
-            _log("⚡ Elite: Image already loaded, extracting immediately");
-            ctx.drawImage(img, 0, 0);
-            const base64 = canvas.toDataURL('image/png');
-            resolve({ method: 'canvas-immediate', base64, size: base64.length });
-          } else {
-            _log("⏳ Elite: Image not loaded, waiting...");
-            const timeout = setTimeout(() => {
-              _log("⏰ Elite: Image load timeout, forcing extraction");
-              try {
-                ctx.drawImage(img, 0, 0);
-                const base64 = canvas.toDataURL('image/png');
-                resolve({ method: 'canvas-timeout', base64, size: base64.length });
-              } catch(e) { reject(new Error('Canvas timeout failed: ' + e.message)); }
-            }, 3000);
-            img.onload = () => {
-              clearTimeout(timeout);
-              _log("✅ Elite: Image loaded successfully");
-              try {
-                canvas.width  = img.naturalWidth  || width;
-                canvas.height = img.naturalHeight || height;
-                ctx.drawImage(img, 0, 0);
-                const base64 = canvas.toDataURL('image/png');
-                resolve({ method: 'canvas-loaded', base64, size: base64.length });
-              } catch(e) { reject(new Error('Canvas loaded failed: ' + e.message)); }
-            };
-            img.onerror = (err) => { clearTimeout(timeout); reject(new Error('Image load failed: ' + err)); };
-          }
-        } catch(err) { reject(new Error('Canvas method failed: ' + err.message)); }
-      });
-    };
-
-    // ── Extraction method 2: XHR ──
-    const extractWithXHR = (src) => {
-      return new Promise((resolve, reject) => {
-        try {
-          _log("🌐 Elite: XHR extraction method");
-          const xhr    = new XMLHttpRequest();
-          xhr.open('GET', src, true);
-          xhr.responseType = 'blob';
-          xhr.timeout      = 5000;
-          xhr.onload = () => {
-            if (xhr.status === 200) {
-              const reader   = new FileReader();
-              reader.onloadend = () => resolve({ method: 'xhr-success', base64: reader.result, size: reader.result.length });
-              reader.onerror   = () => reject(new Error('FileReader failed'));
-              reader.readAsDataURL(xhr.response);
-            } else { reject(new Error('XHR status: ' + xhr.status)); }
-          };
-          xhr.onerror   = () => reject(new Error('XHR network error'));
-          xhr.ontimeout = () => reject(new Error('XHR timeout'));
-          xhr.send();
-        } catch(err) { reject(new Error('XHR method failed: ' + err.message)); }
-      });
-    };
-
-    // ── Extraction method 3: Direct URL fallback ──
-    const extractWithURL = (src) => {
-      _log("🔗 Elite: Direct URL fallback method");
-      return Promise.resolve({ method: 'direct-url', base64: src, size: src.length });
-    };
-
-    // ── Send result to RN ──
-    const sendCaptchaToReactNative = (result) => {
-      _log("📸 Elite: Extraction result:", result.method, "size:", result.size, "success:", !result.error);
-      _post({
-        type:      'captcha',
-        base64:    result.base64,
-        method:    result.method,
-        size:      result.size,
-        selector:  foundSelector,
-        error:     result.error || null,
-        timestamp: Date.now()
-      });
-    };
-
-    // ── Fallback chain: Canvas → XHR → Direct URL ──
-    const executeExtraction = async () => {
-      const src = captchaImg.src;
+    const extractWithCanvas = (img) => new Promise((resolve, reject) => {
       try {
-        sendCaptchaToReactNative(await extractWithCanvas(captchaImg));
-      } catch(canvasErr) {
-        _log("❌ Elite: Canvas failed:", canvasErr.message);
-        try {
-          sendCaptchaToReactNative(await extractWithXHR(src));
-        } catch(xhrErr) {
-          _log("❌ Elite: XHR failed:", xhrErr.message);
-          try {
-            sendCaptchaToReactNative(await extractWithURL(src));
-          } catch(urlErr) {
-            _log("❌ Elite: All methods failed:", urlErr.message);
-            sendCaptchaToReactNative({ method: 'failed', error: 'All methods failed' });
-          }
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const w = img.naturalWidth || img.width || 200;
+        const h = img.naturalHeight || img.height || 60;
+        canvas.width = w; canvas.height = h;
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, 0, 0);
+          resolve({ method: 'canvas-immediate', base64: canvas.toDataURL('image/png') });
+        } else {
+          const timeout = setTimeout(() => {
+            try { ctx.drawImage(img, 0, 0); resolve({ method: 'canvas-timeout', base64: canvas.toDataURL('image/png') }); }
+            catch(e) { reject(e); }
+          }, 3000);
+          img.onload = () => {
+            clearTimeout(timeout);
+            canvas.width = img.naturalWidth || w; canvas.height = img.naturalHeight || h;
+            try { ctx.drawImage(img, 0, 0); resolve({ method: 'canvas-loaded', base64: canvas.toDataURL('image/png') }); }
+            catch(e) { reject(e); }
+          };
+          img.onerror = (e) => { clearTimeout(timeout); reject(e); };
         }
-      }
-    };
+      } catch(e) { reject(e); }
+    });
 
-    executeExtraction();
+    const extractWithXHR = (src) => new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', src, true); xhr.responseType = 'blob'; xhr.timeout = 5000;
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve({ method: 'xhr', base64: reader.result });
+          reader.onerror = () => reject(new Error('FileReader failed'));
+          reader.readAsDataURL(xhr.response);
+        } else reject(new Error('XHR status: ' + xhr.status));
+      };
+      xhr.onerror = () => reject(new Error('XHR error'));
+      xhr.ontimeout = () => reject(new Error('XHR timeout'));
+      xhr.send();
+    });
+
+    const send = (result) => _post({
+      type: 'captcha', base64: result.base64, method: result.method,
+      selector: foundSelector, error: result.error || null, timestamp: Date.now()
+    });
+
+    (async () => {
+      try { send(await extractWithCanvas(captchaImg)); }
+      catch(e1) {
+        try { send(await extractWithXHR(captchaImg.src)); }
+        catch(e2) { send({ method: 'direct-url', base64: captchaImg.src }); }
+      }
+    })();
   };
 
   // ─────────────────────────────────────────────
-  // 2b. OTP / DASHBOARD DETECTION (IIFE with guard)
+  // 2d. OTP / DASHBOARD DETECTION
   // ─────────────────────────────────────────────
   (function detectOtpOrDashboard() {
     if (window.otpDetectionRunning) return;
     window.otpDetectionRunning = true;
-
     const url = window.location.href;
-    _log('🔍 Elite: OTP/Dashboard detection on URL:', url);
-
-    if (!url.includes('checkLogin')) {
-      _log('🔍 Elite: Not checkLogin, skipping OTP detection');
-      window.otpDetectionRunning = false;
-      return;
-    }
-
+    if (!url.includes('checkLogin')) { window.otpDetectionRunning = false; return; }
     let ticks = 0;
-    const MAX = 20; // 20 × 300ms = 6s
     const poll = setInterval(() => {
       ticks++;
-      _log('🔍 Elite: OTP/Dashboard poll', ticks, '/', MAX);
-
       const otpField = document.getElementById('txt_OTPTwoFA');
-      _log('🔍 Elite: OTP field check:', !!otpField);
-
-      if (otpField) {
-        clearInterval(poll);
-        _log('🔐 Elite: OTP field detected');
-        _post({ type: 'OTP_DETECTED' });
-        return;
+      if (otpField) { clearInterval(poll); _post({ type: 'OTP_DETECTED' }); return; }
+      const body = document.body?.innerText || '';
+      if (body.includes('E-Log Book') || body.includes('Dashboard')) {
+        clearInterval(poll); _post({ type: 'DASHBOARD_READY' }); return;
       }
-
-      const body         = document.body?.innerText || '';
-      const hasDashboard = body.includes('E-Log Book') || body.includes('Pilot Log') || body.includes('Dashboard');
-      _log('🔍 Elite: Dashboard check:', hasDashboard, 'body len:', body.length);
-
-      if (hasDashboard) {
-        clearInterval(poll);
-        _log('🏠 Elite: Dashboard content confirmed');
-        _post({ type: 'DASHBOARD_READY' });
-        return;
-      }
-
-      if (ticks >= MAX) {
-        clearInterval(poll);
-        _log('⏱️ Elite: OTP check timed out — assuming dashboard');
-        _post({ type: 'DASHBOARD_READY' });
-      }
+      if (ticks >= 20) { clearInterval(poll); _post({ type: 'DASHBOARD_READY' }); }
     }, 300);
   })();
 
   // ─────────────────────────────────────────────
-  // 2c. SMART CAPTCHA SCHEDULER (IIFE with guard, 8 attempts, adaptive timing)
+  // 2e. CAPTCHA SCHEDULER
   // ─────────────────────────────────────────────
-  (function scheduleEliteExtraction() {
+  (function scheduleExtraction() {
     if (window.captchaSchedulerRunning) return;
     window.captchaSchedulerRunning = true;
-
     const url = window.location.href;
     if (!url.includes('login.jsp') && !url.includes('common/login')) {
-      _log("🔍 Elite: Not login page, skipping captcha scheduler");
-      window.captchaSchedulerRunning = false;
-      return;
+      window.captchaSchedulerRunning = false; return;
     }
-
-    _log("🚀 Elite: Smart captcha scheduler starting");
     let attempts = 0;
-    const maxAttempts = 8;
-    const baseInterval = 800;
-
-    const captchaSelectors = [
-      '#captcha', 'img[alt*="captcha"]', 'img[src*="captcha"]',
-      '.captcha img', '#captchaImg', 'img[id*="captcha"]'
-    ];
-
-    const attemptExtraction = () => {
+    const attempt = () => {
       attempts++;
-      _log('🔄 Elite: Captcha extraction attempt', attempts + '/' + maxAttempts);
-
-      for (const selector of captchaSelectors) {
-        const img = document.querySelector(selector);
-        if (img && img.src) {
-          _log("✅ Elite: Captcha element detected, extracting");
-          window.extractCaptcha();
-          return;
-        }
-      }
-
-      if (attempts >= maxAttempts) {
-        _log("❌ Elite: Max attempts reached — forcing final extraction");
-        setTimeout(() => {
-          _log("🎯 Elite: Final forced extraction");
-          window.extractCaptcha();
-        }, 2000);
-        return;
-      }
-
-      // Adaptive timing: increases slightly per attempt
-      const nextInterval = baseInterval + (attempts * 100);
-      _log('⏱️ Elite: Next attempt in', nextInterval + 'ms');
-      setTimeout(attemptExtraction, nextInterval);
+      const selectors = ['#captcha','img[alt*="captcha"]','img[src*="captcha"]','#captchaImg'];
+      for (const s of selectors) { const img = document.querySelector(s); if (img?.src) { window.extractCaptcha(); return; } }
+      if (attempts >= 8) { setTimeout(window.extractCaptcha, 2000); return; }
+      setTimeout(attempt, 800 + attempts * 100);
     };
-
-    setTimeout(attemptExtraction, 1500);
+    setTimeout(attempt, 1500);
   })();
 
   // ─────────────────────────────────────────────
@@ -338,26 +374,17 @@ export const getInjectedJS = () => {
   window.__disha_submitOtp = (otp) => {
     const input = document.getElementById('txt_OTPTwoFA');
     const btn   = document.getElementById('submitOTPTwoFA');
-
-    if (!input || !btn) {
-      _log('❌ Elite: OTP elements not found — input:', !!input, 'btn:', !!btn);
-      _post({ type: 'OTP_ERROR', reason: 'elements_not_found' });
-      return;
-    }
-
+    if (!input || !btn) { _post({ type: 'OTP_ERROR', reason: 'elements_not_found' }); return; }
     fillField(input, String(otp));
-    _log('✅ Elite: OTP field filled:', otp);
-
     setTimeout(() => {
       if (typeof fn_submitOTPTwoFA === 'function') fn_submitOTPTwoFA();
       else btn.click();
-      _log('🚀 Elite: OTP submitted');
       _post({ type: 'OTP_SUBMITTED' });
     }, 150);
   };
 
   // ─────────────────────────────────────────────
-  // 4. PAGE ANALYSIS (called by App.js on nav changes)
+  // 4. PAGE ANALYSIS
   // ─────────────────────────────────────────────
   window.__disha_analyzePage = () => {
     const url  = window.location.href.toLowerCase();
@@ -367,17 +394,17 @@ export const getInjectedJS = () => {
       data: {
         url,
         hasOTP:       !!document.getElementById('txt_OTPTwoFA'),
-        hasDash:      url.includes('checklogin') || body.includes('E-Log Book') || body.includes('Dashboard'),
+        hasDash:      url.includes('checklogin') || body.includes('E-Log Book'),
         hasForm:      !!document.getElementById('btnAddAppTrnElbLndgTkOffDtl'),
         hasSelection: !!document.getElementById('elbScheduledNonScheduled') || body.includes('E-Log Book Entry Type'),
-        urlContainsOtp: /twofactor|otppage|otptwofa|twofa|2fa/.test(url),
-        hasOtpElement:  !!document.getElementById('txt_OTPTwoFA'),
+        hasCrewAI:    url.includes('caw-ai.crew.flightservices.cae.com'),
+        hasCalendar:  !!document.querySelector('[data-testid^="sc-day-"]'),
       }
     });
   };
 
   // ─────────────────────────────────────────────
-  // 5. NAVIGATOR (Direct menuAct mode)
+  // 5. NAVIGATOR — Direct menuAct mode
   // ─────────────────────────────────────────────
   (function() {
     _log("🧭 Navigator v12: Direct menuAct mode");
@@ -386,65 +413,55 @@ export const getInjectedJS = () => {
       if (window.navigatorComplete) return;
       const url = window.location.href;
       if (!url.includes('checkLogin')) return;
-
-      if (typeof window.menuAct !== 'function') {
-        _log('⏳ menuAct not ready yet, retrying...');
-        return;
-      }
+      if (typeof window.menuAct !== 'function') { _log('⏳ menuAct not ready...'); return; }
 
       _log('🚀 Direct loading Fill E-Log Book via menuAct...');
       window.navigatorComplete = true;
-
-      window.menuAct(
-        'web?requestType=ApplicationRH&actionFlag=loadPilotelogbook&menuCode=90000524&auditUSFlag=true'
-      );
+      window.menuAct('web?requestType=ApplicationRH&actionFlag=loadPilotelogbook&menuCode=90000524&auditUSFlag=true');
       if (typeof window.showProgressbar === 'function') window.showProgressbar();
 
-      // Watch for selection page to appear via MutationObserver
       const obs = new MutationObserver(() => {
         const body = document.body?.innerText || '';
-        if (body.includes('E-Log Book Entry Type') || 
-            document.getElementById('elbScheduledNonScheduled')) {
+        if (body.includes('E-Log Book Entry Type') || document.getElementById('elbScheduledNonScheduled')) {
           obs.disconnect();
-          _log('✅ Selection page loaded via menuAct');
+          _log('✅ Selection page loaded');
           _post({ type: 'TARGET_REACHED' });
         }
       });
       obs.observe(document.body, { childList: true, subtree: true });
 
-      // Fallback timeout
       setTimeout(() => {
         obs.disconnect();
         const body = document.body?.innerText || '';
-        if (body.includes('E-Log Book Entry Type') || 
-            document.getElementById('elbScheduledNonScheduled')) {
-          _log('✅ Selection page confirmed via timeout fallback');
+        if (body.includes('E-Log Book Entry Type') || document.getElementById('elbScheduledNonScheduled')) {
           _post({ type: 'TARGET_REACHED' });
         } else {
-          _log('❌ Selection page not found after 5s');
           _post({ type: 'NAV_ERROR', reason: 'selection_page_not_loaded' });
         }
       }, 5000);
     };
 
-    // Poll until menuAct is available and we're on checkLogin
     const pulse = setInterval(() => {
       if (window.navigatorComplete) { clearInterval(pulse); return; }
       tryDirectLoad();
     }, 500);
-
-    // Stop after 30s
     setTimeout(() => clearInterval(pulse), 30000);
-
   })();
 
   // ─────────────────────────────────────────────
-  // 6. AUTHORIZE JUMP (from original + guard + elbCurrentEntry direct ID + retry on disabled)
+  // 6. AUTHORIZE JUMP
   // ─────────────────────────────────────────────
+  const isLogbookFormLoaded = () => {
+    const body = document.body?.innerText || '';
+    if (body.includes('Aircraft Registration') || body.includes('Date of Flight') || body.includes('Flight Details')) return true;
+    if (document.getElementById('ftoId') || document.getElementById('aircraftRegMstId') || document.getElementById('departuretime')) return true;
+    const inputs = document.querySelectorAll('input[type="text"], input[type="date"], select, textarea');
+    return inputs.length > 5;
+  };
+
   window.__disha_authorizeJump = () => {
-    // Guard: prevent double-execution
     if (window.authorizeJumpRunning) {
-      _log('⚠️ Elite: __disha_authorizeJump already running, ignoring duplicate call');
+      _log('⚠️ authorizeJump already running');
       return;
     }
     window.authorizeJumpRunning = true;
@@ -469,14 +486,12 @@ export const getInjectedJS = () => {
     let scheduledRadio   = null;
     let currentEntryRadio = null;
 
-    // ── Primary: direct ID lookup ──
     scheduledRadio    = document.getElementById('elbScheduledNonScheduled');
     currentEntryRadio = document.getElementById('elbCurrentEntry');
 
     if (scheduledRadio)    _log('✅ Elite: elbScheduledNonScheduled found by ID');
     if (currentEntryRadio) _log('✅ Elite: elbCurrentEntry found by ID');
 
-    // ── Fallback 1: name='elbSubTypeEntry' value='1' ──
     if (!currentEntryRadio) {
       _log('🔍 Elite: Searching for Current entry by name+value...');
       allRadios.forEach((r, i) => {
@@ -484,19 +499,16 @@ export const getInjectedJS = () => {
         const name  = r.getAttribute('name');
         const value = r.getAttribute('value');
         _log('  🎯 Radio ' + i + ': id=' + r.id + ' name=' + name + ' value=' + value + ' label=' + label.substring(0, 50));
-
         if (name === 'elbSubTypeEntry' && value === '1') {
           currentEntryRadio = r;
           _log('✅ Elite: Current entry radio found — name:elbSubTypeEntry value:1');
         }
-        // Log all elogbookEntryType radios (from original)
         if (name === 'elogbookEntryType') {
           _log('🎯 elogbookEntryType radio ' + i + ': value=' + value + ' checked=' + r.checked + ' label=' + label.substring(0, 50));
         }
       });
     }
 
-    // ── Fallback 2: value containing 'current' ──
     if (!currentEntryRadio) {
       allRadios.forEach(r => {
         const v = (r.getAttribute('value') || '').toLowerCase();
@@ -507,7 +519,6 @@ export const getInjectedJS = () => {
       });
     }
 
-    // ── Fallback 3: second radio in elogbookEntryType group ──
     if (!currentEntryRadio) {
       const elogbookRadios = document.querySelectorAll('input[name="elogbookEntryType"]');
       _log('🔍 Elite: elogbookEntryType group count:', elogbookRadios.length);
@@ -526,21 +537,18 @@ export const getInjectedJS = () => {
 
     _log('🎯 Elite: Starting selection sequence...');
 
-    // Step 1: Select Scheduled/Non-Scheduled
     if (!scheduledRadio.checked) {
       _log('🖱️ Elite: Clicking elbScheduledNonScheduled');
       scheduledRadio.click();
     }
 
     setTimeout(() => {
-      // Step 2: Select Current Entry
       if (!currentEntryRadio.checked) {
         _log('🖱️ Elite: Clicking currentEntryRadio');
         currentEntryRadio.click();
       }
 
       setTimeout(() => {
-        // Step 3: Find btnElbNext
         const nextButton = document.getElementById('btnElbNext');
         _log('🔍 Elite: btnElbNext found:', !!nextButton, nextButton ? 'disabled:' + nextButton.disabled : '');
 
@@ -552,7 +560,6 @@ export const getInjectedJS = () => {
 
         _log('📎 btnElbNext — tag:', nextButton.tagName, 'type:', nextButton.type, 'text:', nextButton.textContent?.trim(), 'disabled:', nextButton.disabled, 'class:', nextButton.className);
 
-        // Step 4: Wait for button to enable, with retry
         let retryCount = 0;
         const maxRetries = 5;
         const tryClick = () => {
@@ -563,7 +570,6 @@ export const getInjectedJS = () => {
             _log('🖱️ Elite: Clicking btnElbNext');
             nextButton.click();
 
-            // Step 5: Detect logbook form load (URL or DOM)
             setTimeout(() => {
               _log('🔍 URL after btnElbNext:', window.location.href);
               _log('📄 Content after btnElbNext:', document.body?.innerText?.substring(0, 100));
@@ -575,7 +581,6 @@ export const getInjectedJS = () => {
                 return;
               }
 
-              // AJAX load fallback: MutationObserver watches for logbook form DOM
               _log('🔄 Elite: No logbook form yet — watching for AJAX load via MutationObserver');
               const formObserver = new MutationObserver(() => {
                 if (isLogbookFormLoaded()) {
@@ -587,7 +592,6 @@ export const getInjectedJS = () => {
               });
               formObserver.observe(document.body, { childList: true, subtree: true });
 
-              // Final timeout: report failure or success based on input count
               setTimeout(() => {
                 formObserver.disconnect();
                 const inputs = document.querySelectorAll('input[type="text"], input[type="date"], select, textarea');
@@ -610,9 +614,12 @@ export const getInjectedJS = () => {
             setTimeout(tryClick, 500);
           } else {
             _log('❌ Elite: btnElbNext still disabled after', maxRetries, 'retries');
-            // Log radio states for debugging (from original)
             _log('📊 Radio states — elbScheduledNonScheduled:', document.getElementById('elbScheduledNonScheduled')?.checked,
                  'elbCurrentEntry:', document.getElementById('elbCurrentEntry')?.checked);
+            const allR = document.querySelectorAll('input[type="radio"]');
+            allR.forEach((r, i) => {
+              _log('  Radio ' + i + ': id=' + r.id + ' name=' + r.getAttribute('name') + ' value=' + r.getAttribute('value') + ' checked=' + r.checked);
+            });
             window.authorizeJumpRunning = false;
             _post({ type: 'NAV_ERROR', reason: 'btnElbNext_still_disabled' });
           }
@@ -624,59 +631,43 @@ export const getInjectedJS = () => {
     }, 500);
   };
 
-  // Helper: isLogbookFormLoaded (used by authorizeJump + MutationObserver)
-  const isLogbookFormLoaded = () => {
-    const body = document.body?.innerText || '';
-    if (body.includes('Aircraft Registration') || body.includes('Date of Flight') || body.includes('Flight Details')) return true;
-    if (document.getElementById('ftoId') || document.getElementById('aircraftRegMstId') || document.getElementById('departuretime')) return true;
-    const inputs = document.querySelectorAll('input[type="text"], input[type="date"], select, textarea');
-    return inputs.length > 5;
-  };
-
   // ─────────────────────────────────────────────
-  // 7. RESET (smart — preserves navigation progress, from original)
+  // 7. RESET (smart — preserves navigation progress)
   // ─────────────────────────────────────────────
   window.__disha_reset = () => {
-    // Preserve progress if target already reached
     if (window.navigatorComplete) {
       _log('🔄 Elite: Reset called — target already reached, preserving state');
       return;
     }
-
-    // Preserve progress if E-Log Book or Fill link already clicked
     const elogButton = document.querySelector('[data-nav-click="true"]');
     const fillLink   = document.querySelector('[data-navigated="true"]');
     if (elogButton || fillLink) {
       _log('🔄 Elite: Reset — preserving navigation progress (elogButton:', !!elogButton, 'fillLink:', !!fillLink, ')');
       return;
     }
-
-    // Reset detection guards only if no progress
-    window.otpDetectionRunning  = false;
+    window.otpDetectionRunning     = false;
     window.captchaSchedulerRunning = false;
     window.authorizeJumpRunning    = false;
     _log('🔄 Elite: Full reset — no progress to preserve');
   };
 
   // ─────────────────────────────────────────────
-  // 8. ERROR SUPPRESSION (known portal noise — from original)
+  // 8. ERROR SUPPRESSION (known portal noise)
   // ─────────────────────────────────────────────
   window.addEventListener('error', (e) => {
     const known = ['selectpicker', 'getMeName', 'maxlength', 'dgltContent'];
     if (known.some(k => (e.message || '').includes(k))) {
-      e.preventDefault();
-      return true;
+      e.preventDefault(); return true;
     }
   }, true);
 
   // ─────────────────────────────────────────────
   // READY
   // ─────────────────────────────────────────────
-  _log('✅ Elite DISHA Engine v11 ready');
+  _log('✅ Elite DISHA Engine v12 ready');
   _post({ type: 'ENGINE_READY', timestamp: Date.now() });
 
 })();
   `;
-
   return script;
 };
