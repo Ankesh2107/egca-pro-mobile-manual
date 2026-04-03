@@ -6,8 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import * as SecureStore from 'expo-secure-store';
-import { getInjectedJS } from './LogicEngine';
-
+import { getInjectedJS, AUTOMATION_JS } from './LogicEngine';
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,1017 +22,6 @@ const SSO_DOMAINS = [
   'sts.windows.net',
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AUTOMATION_JS — PRODUCTION GRADE (Strict Math Override & UI Lock)
-// ─────────────────────────────────────────────────────────────────────────────
-const AUTOMATION_JS = `
-(function() {
-  if (window.__DISHA_AUTO_LOADED__) return;
-  window.__DISHA_AUTO_LOADED__ = true;
-
-  const State = { picEnabled: true, pilotSearchActive: false, pilotSelected: false };
-
-  const _post = (obj) => { try { window.ReactNativeWebView?.postMessage(JSON.stringify(obj)); } catch(_) {} };
-  const _log  = (...a) => _post({ type: 'CONSOLE_LOG', data: a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ') });
-
-  _log('🤖 AUTOMATION_JS PRODUCTION engine loading...');
-
-  const ICAO = {
-  // ==================== INDIA - METRO AIRPORTS ====================
-  'DEL': 'VIDP',  // Delhi - Indira Gandhi International
-  'BOM': 'VABB',  // Mumbai - Chhatrapati Shivaji Maharaj International
-  'BLR': 'VOBL',  // Bengaluru - Kempegowda International
-  'MAA': 'VOMM',  // Chennai - Chennai International
-  'HYD': 'VOHS',  // Hyderabad - Rajiv Gandhi International
-  'CCU': 'VECC',  // Kolkata - Netaji Subhas Chandra Bose International
-  'COK': 'VOCI',  // Kochi - Cochin International
-  'GOI': 'VOGO',  // Goa - Dabolim (Old Goa Airport)
-  'GOX': 'VOGA',  // Goa - Mopa (New Goa International Airport)
-  'PNQ': 'VAPO',  // Pune - Pune Airport
-  'AMD': 'VAAH',  // Ahmedabad - Sardar Vallabhbhai Patel International
-  'LKO': 'VILK',  // Lucknow - Chaudhary Charan Singh International
-  'PAT': 'VEPT',  // Patna - Jay Prakash Narayan Airport
-  'NAG': 'VANP',  // Nagpur - Dr. Babasaheb Ambedkar International
-  'BBI': 'VEBS',  // Bhubaneswar - Biju Patnaik International
-  'JAI': 'VIJP',  // Jaipur - Jaipur International
-  'ATQ': 'VIAR',  // Amritsar - Sri Guru Ram Dass Jee International
-  'IXC': 'VICG',  // Chandigarh - Chandigarh International
-  'VNS': 'VIBN',  // Varanasi - Lal Bahadur Shastri International
-  'GAU': 'VEGT',  // Guwahati - Lokpriya Gopinath Bordoloi International
-  'TRV': 'VOTV',  // Thiruvananthapuram - Trivandrum International
-  'IXM': 'VOMD',  // Madurai - Madurai Airport
-  'CCJ': 'VOCL',  // Kozhikode - Calicut International
-  'CJB': 'VOCB',  // Coimbatore - Coimbatore International
-  'TRZ': 'VOTR',  // Tiruchirappalli - Tiruchirappalli International
-  'IXZ': 'VOPB',  // Port Blair - Veer Savarkar International
-
-  // ==================== INDIA - NORTH INDIA ====================
-  'AGR': 'VIAG',  // Agra - Agra Airport
-  'KNU': 'VIKA',  // Kanpur - Kanpur Airport (Chakeri)
-  'IXD': 'VIAL',  // Allahabad (Prayagraj) - Prayagraj Airport
-  'GWL': 'VIGR',  // Gwalior - Gwalior Airport
-  'BHO': 'VABP',  // Bhopal - Raja Bhoj Airport
-  'IDR': 'VAID',  // Indore - Devi Ahilya Bai Holkar Airport
-  'JLR': 'VAJB',  // Jabalpur - Jabalpur Airport
-  'HJR': 'VAKJ',  // Khajuraho - Khajuraho Airport
-  'UDR': 'VAUD',  // Udaipur - Maharana Pratap Airport
-  'JDH': 'VIJO',  // Jodhpur - Jodhpur Airport
-  'BKN': 'VIBK',  // Bikaner - Bikaner Airport
-  'SXR': 'VISR',  // Srinagar - Srinagar International
-  'IXJ': 'VIJU',  // Jammu - Jammu Airport
-  'LEH': 'VILH',  // Leh - Kushok Bakula Rimpochee Airport
-  'DHM': 'VIGG',  // Dharamshala - Kangra Airport (Gaggal)
-  'KUU': 'VIBR',  // Kullu - Kullu Bhuntar Airport
-  'PGH': 'VIPT',  // Pantnagar - Pantnagar Airport
-  'DED': 'VIDN',  // Dehradun - Dehradun Airport (Jolly Grant)
-  'PBD': 'VAPR',  // Porbandar - Porbandar Airport
-  'RAJ': 'VARK',  // Rajkot - Rajkot Airport (Old)
-  'HSR': 'VIHR',  // Hisar - Hisar Airport
-  'BHU': 'VABV',  // Bhavnagar - Bhavnagar Airport
-  'JGA': 'VAJM',  // Jamnagar - Jamnagar Airport
-  'STV': 'VASU',  // Surat - Surat Airport
-  'BDQ': 'VABO',  // Vadodara - Vadodara Airport
-  'MZU': 'VEVZ',  // Muzaffarpur - Muzaffarpur Airport
-  'GAY': 'VEGY',  // Gaya - Gaya Airport
-  'DGH': 'VEDH',  // Deoghar - Deoghar Airport
-  'DBR': 'VEDB',  // Darbhanga - Darbhanga Airport
-  'BUP': 'VIBT',  // Bhatinda - Bathinda Airport
-  'KLD': 'VAKJ',  // Kolhapur - Kolhapur Airport (Corrected)
-  
-  // ==================== INDIA - EAST & NORTHEAST ====================
-  'DIB': 'VEMN',  // Dibrugarh - Dibrugarh Airport (Mohanbari)
-  'IMF': 'VEIM',  // Imphal - Imphal International (Tulihal)
-  'IXS': 'VEKU',  // Silchar - Silchar Airport (Kumbhirgram)
-  'AJL': 'VELP',  // Aizawl - Lengpui Airport
-  'DMU': 'VEMR',  // Dimapur - Dimapur Airport
-  'TEZ': 'VETZ',  // Tezpur - Tezpur Airport (Salonibari)
-  'PYG': 'VEPY',  // Gangtok - Pakyong Airport
-  'IXB': 'VEBD',  // Bagdogra - Bagdogra Airport
-  'IXR': 'VERC',  // Ranchi - Birsa Munda Airport
-  'VTZ': 'VOVZ',  // Visakhapatnam - Visakhapatnam Airport
-  'RPR': 'VARP',  // Raipur - Swami Vivekananda Airport
-  'PAB': 'VABI',  // Bilaspur - Bilaspur Airport
-  'JRG': 'VEJH',  // Jharsuguda - Veer Surendra Sai Airport
-  'JGB': 'VEJP',  // Jagdalpur - Jagdalpur Airport
-  'RJI': 'VERC',  // Rajahmundry - Rajahmundry Airport
-  'TIR': 'VOTP',  // Tirupati - Tirupati Airport
-  'CDP': 'VOCP',  // Cuddapah - Kadapa Airport
-  'RJA': 'VORY',  // Rajahmundry - Rajahmundry Airport (Corrected)
-  'VGA': 'VOBZ',  // Vijayawada - Vijayawada Airport (Gannavaram)
-  'BEK': 'VIBY',  // Bareilly - Bareilly Airport
-  'AYJ': 'VEAB',  // Ayodhya - Ayodhya International Airport (Maryada Purushottam Shri Ram)
-  'GOP': 'VEGK',  // Gorakhpur - Gorakhpur Airport
-  'KQH': 'VIKG',  // Kishangarh - Kishangarh Airport
-  'KSD': 'VAKE',  // Kandla - Kandla Airport
-  'MUN': 'VAMN',  // Mundra - Mundra Airport
-  'DIU': 'VAKD',  // Diu - Diu Airport
-  'BHJ': 'VABJ',  // Bhuj - Bhuj Airport (Rudra Mata)
-  'NVI': 'VANR',  // Navi Mumbai - Navi Mumbai International (Under Construction)
-  'JLG': 'VAJL',  // Jalgaon - Jalgaon Airport
-  'KLH': 'VAKP',  // Kolhapur - Kolhapur Airport
-  'RTC': 'VARG',  // Ratnagiri - Ratnagiri Airport
-  'SDW': 'VASD',  // Sindhudurg - Sindhudurg Airport
-  'HBX': 'VOHB',  // Hubli - Hubli Airport
-  'BEP': 'VOBI',  // Bellary - Bellary Airport (Jindal Vijaynagar)
-  'VDY': 'VOJV',  // Vijayapura - Vijayapura Airport
-  'GUB': 'VOGB',  // Guntur - Guntur Airport
-  'PGB': 'VEPG',  // Pithoragarh - Pithoragarh Airport (Naini Saini)
-  'JRH': 'VEJT',  // Jorhat - Jorhat Airport (Rowriah)
-  'HGI': 'VEHK',  // Itanagar - Holongi Airport (Donyi Polo)
-  'ZER': 'VEZO',  // Ziro - Ziro Airport
-  'NLY': 'VENL',  // Nashik - Nashik Airport (Ozar)
-  'PAS': 'VEPA',  // Pasighat - Pasighat Airport
-  'TEN': 'VETJ',  // Tezu - Tezu Airport
-  'KII': 'VEKI',  // Kishtwar - Kishtwar Airport
-  'CBJ': 'VOCX',  // Chennai - Chennai Business Airport
-  'CAM': 'VOCP',  // Coimbatore - Coimbatore Business Airport
-  'HUX': 'VOHK',  // Hoskote - Hoskote Airstrip
-  'LKP': 'VOKP',  // Lakshadweep - Agatti Airport
-  'MAY': 'VOMY',  // Mangalore - Mangalore International
-  'NNS': 'VONS',  // Nanded - Nanded Airport
-  'RHM': 'VORM',  // Ramagundam - Ramagundam Airport
-  'SHS': 'VOSS',  // Shillong - Shillong Airport (Umroi)
-  'KDI': 'VOKD',  // Kandla - Kandla Airport (Duplicate)
-  'MIN': 'VOMN',  // Minicoy - Minicoy Island Airport
-  'BAC': 'VOBG',  // Bangalore - Bangalore Business Airport (HAL)
-  'PNY': 'VOPN',  // Puducherry - Puducherry Airport (Lawspet)
-  'NMB': 'VANM',  // Nagpur - Nagpur Business Airport
-  'BPM': 'VOBM',  // Bangalore - Bangalore Business Airport (Duplicate)
-  'NAV': 'VONV',  // Neyveli - Neyveli Airport
-  
-  // ==================== INTERNATIONAL - UAE & MIDDLE EAST ====================
-  'DXB': 'OMDB',  // Dubai International
-  'DWC': 'OMDW',  // Dubai World Central (Al Maktoum)
-  'AUH': 'OMAA',  // Abu Dhabi International
-  'SHJ': 'OMSJ',  // Sharjah International
-  'DOH': 'OTHH',  // Doha Hamad International
-  'BAH': 'OBBI',  // Bahrain International
-  'KWI': 'OKKK',  // Kuwait International
-  'MCT': 'OOMS',  // Muscat International
-  'SLL': 'OOSA',  // Salalah International
-  'RUH': 'OERK',  // Riyadh King Khalid International
-  'JED': 'OEJN',  // Jeddah King Abdulaziz International
-  'MED': 'OEMA',  // Medina Prince Mohammad bin Abdulaziz
-  'DMM': 'OEDF',  // Dammam King Fahd International
-  'TUU': 'OETB',  // Tabuk Regional
-  'AQJ': 'OJAQ',  // Aqaba King Hussein International
-  'AMM': 'OJAI',  // Amman Queen Alia International
-  
-  // ==================== INTERNATIONAL - SOUTHEAST ASIA ====================
-  'SIN': 'WSSS',  // Singapore Changi
-  'KUL': 'WMKK',  // Kuala Lumpur International
-  'PEN': 'WMKP',  // Penang International
-  'BKI': 'WBKK',  // Kota Kinabalu International
-  'JHB': 'WMKJ',  // Johor Bahru Senai International
-  'BKK': 'VTBS',  // Bangkok Suvarnabhumi
-  'DMK': 'VTBD',  // Bangkok Don Mueang
-  'HKT': 'VTSP',  // Phuket International
-  'CNX': 'VTCC',  // Chiang Mai International
-  'RGN': 'VYYY',  // Yangon International
-  'REP': 'VDSR',  // Siem Reap Angkor International
-  'PNH': 'VDPP',  // Phnom Penh International
-  'SGN': 'VVTS',  // Ho Chi Minh City Tan Son Nhat
-  'HAN': 'VVNB',  // Hanoi Noi Bai International
-  'DAD': 'VVDN',  // Da Nang International
-  'CGK': 'WIII',  // Jakarta Soekarno-Hatta
-  'DPS': 'WADD',  // Bali Denpasar Ngurah Rai
-  'SUB': 'WARR',  // Surabaya Juanda
-  'CMB': 'VCBI',  // Colombo Bandaranaike
-  'KTM': 'VNKT',  // Kathmandu Tribhuvan
-  'DAC': 'VGHS',  // Dhaka Hazrat Shahjalal
-  'MLE': 'VRMM',  // Malé Velana International
-  
-  // ==================== INTERNATIONAL - EAST ASIA ====================
-  'HKG': 'VHHH',  // Hong Kong International
-  'MFM': 'VMMC',  // Macau International
-  'TPE': 'RCTP',  // Taipei Taoyuan International
-  'NRT': 'RJAA',  // Tokyo Narita
-  'HND': 'RJTT',  // Tokyo Haneda
-  'KIX': 'RJBB',  // Osaka Kansai
-  'NGO': 'RJGG',  // Nagoya Chubu Centrair
-  'FUK': 'RJFF',  // Fukuoka
-  'CTS': 'RJCC',  // Sapporo New Chitose
-  'ICN': 'RKSI',  // Seoul Incheon
-  'GMP': 'RKSS',  // Seoul Gimpo
-  'PUS': 'RKPK',  // Busan Gimhae
-  'PVG': 'ZSPD',  // Shanghai Pudong
-  'SHA': 'ZSSS',  // Shanghai Hongqiao
-  'PEK': 'ZBAA',  // Beijing Capital
-  'PKX': 'ZBAD',  // Beijing Daxing
-  'CAN': 'ZGGG',  // Guangzhou Baiyun
-  'SZX': 'ZGSZ',  // Shenzhen Bao'an
-  'CTU': 'ZUUU',  // Chengdu Shuangliu
-  'CKG': 'ZUCK',  // Chongqing Jiangbei
-  'XIY': 'ZLXY',  // Xi'an Xianyang
-  'KMG': 'ZPPP',  // Kunming Changshui
-  'XMN': 'ZSAM',  // Xiamen Gaoqi
-  
-  // ==================== INTERNATIONAL - AUSTRALIA & NZ ====================
-  'MEL': 'YMML',  // Melbourne Tullamarine
-  'SYD': 'YSSY',  // Sydney Kingsford Smith
-  'BNE': 'YBBN',  // Brisbane
-  'PER': 'YPPH',  // Perth
-  'ADL': 'YPAD',  // Adelaide
-  'CNS': 'YBCS',  // Cairns
-  'AKL': 'NZAA',  // Auckland
-  'WLG': 'NZWN',  // Wellington
-  'CHC': 'NZCH',  // Christchurch
-  'ZQN': 'NZQN',  // Queenstown
-  
-  // ==================== INTERNATIONAL - EUROPE ====================
-  'LHR': 'EGLL',  // London Heathrow
-  'LGW': 'EGKK',  // London Gatwick
-  'LTN': 'EGGW',  // London Luton
-  'STN': 'EGSS',  // London Stansted
-  'LCY': 'EGLC',  // London City
-  'MAN': 'EGCC',  // Manchester
-  'CDG': 'LFPG',  // Paris Charles de Gaulle
-  'ORY': 'LFPO',  // Paris Orly
-  'FRA': 'EDDF',  // Frankfurt
-  'MUC': 'EDDM',  // Munich
-  'BER': 'EDDB',  // Berlin Brandenburg
-  'AMS': 'EHAM',  // Amsterdam Schiphol
-  'ZRH': 'LSZH',  // Zurich
-  'GVA': 'LSGG',  // Geneva
-  'MXP': 'LIMC',  // Milan Malpensa
-  'FCO': 'LIRF',  // Rome Fiumicino
-  'BCN': 'LEBL',  // Barcelona El Prat
-  'MAD': 'LEMD',  // Madrid Barajas
-  'IST': 'LTFM',  // Istanbul
-  'SAW': 'LTFJ',  // Istanbul Sabiha Gokcen
-  'ATH': 'LGAV',  // Athens
-  'VIE': 'LOWW',  // Vienna
-  'BRU': 'EBBR',  // Brussels
-  'CPH': 'EKCH',  // Copenhagen
-  'OSL': 'ENGM',  // Oslo
-  'ARN': 'ESSA',  // Stockholm Arlanda
-  'HEL': 'EFHK',  // Helsinki
-  'DUB': 'EIDW',  // Dublin
-  'LIS': 'LPPT',  // Lisbon
-  'PRG': 'LKPR',  // Prague
-  'BUD': 'LHBP',  // Budapest
-  'WAW': 'EPWA',  // Warsaw
-  'LED': 'ULLI',  // St. Petersburg Pulkovo
-  'SVO': 'UUEE',  // Moscow Sheremetyevo
-  'DME': 'UUDD',  // Moscow Domodedovo
-  
-  // ==================== INTERNATIONAL - USA & CANADA ====================
-  'JFK': 'KJFK',  // New York JFK
-  'EWR': 'KEWR',  // Newark Liberty
-  'LGA': 'KLGA',  // New York LaGuardia
-  'BOS': 'KBOS',  // Boston Logan
-  'ORD': 'KORD',  // Chicago O'Hare
-  'MDW': 'KMDW',  // Chicago Midway
-  'ATL': 'KATL',  // Atlanta Hartsfield-Jackson
-  'LAX': 'KLAX',  // Los Angeles
-  'SFO': 'KSFO',  // San Francisco
-  'SEA': 'KSEA',  // Seattle-Tacoma
-  'DFW': 'KDFW',  // Dallas-Fort Worth
-  'IAH': 'KIAH',  // Houston George Bush
-  'MIA': 'KMIA',  // Miami
-  'MCO': 'KMCO',  // Orlando
-  'LAS': 'KLAS',  // Las Vegas
-  'PHX': 'KPHX',  // Phoenix Sky Harbor
-  'DEN': 'KDEN',  // Denver
-  'MSP': 'KMSP',  // Minneapolis-St Paul
-  'DTW': 'KDTW',  // Detroit
-  'PHL': 'KPHL',  // Philadelphia
-  'BWI': 'KBWI',  // Baltimore-Washington
-  'IAD': 'KIAD',  // Washington Dulles
-  'DCA': 'KDCA',  // Washington Reagan
-  'YYZ': 'CYYZ',  // Toronto Pearson
-  'YVR': 'CYVR',  // Vancouver
-  'YUL': 'CYUL',  // Montreal Trudeau
-  'YYC': 'CYYC',  // Calgary
-  'YEG': 'CYEG',  // Edmonton
-  'YOW': 'CYOW',  // Ottawa
-  'YHZ': 'CYHZ',  // Halifax
-  
-  // ==================== INTERNATIONAL - AFRICA ====================
-  'CAI': 'HECA',  // Cairo International
-  'JNB': 'FAOR',  // Johannesburg OR Tambo
-  'CPT': 'FACT',  // Cape Town
-  'DUR': 'FALE',  // Durban King Shaka
-  'NBO': 'HKJK',  // Nairobi Jomo Kenyatta
-  'MBA': 'HKMO',  // Mombasa Moi
-  'DAR': 'HTDA',  // Dar es Salaam Julius Nyerere
-  'ZNZ': 'HTZA',  // Zanzibar
-  'MRU': 'FIMP',  // Mauritius
-  'SEZ': 'FSIA',  // Seychelles
-  'ADD': 'HAAB',  // Addis Ababa Bole
-  'KRT': 'HSSK',  // Khartoum
-  'CMN': 'GMMN',  // Casablanca Mohammed V
-  'TUN': 'DTTA',  // Tunis Carthage
-  'ALG': 'DAAG',  // Algiers Houari Boumediene
-  'ACC': 'DGAA',  // Accra Kotoka
-  'LOS': 'DNMM',  // Lagos Murtala Muhammed
-  'ABV': 'DNAA',  // Abuja Nnamdi Azikiwe
-  'LUN': 'FLLS',  // Lusaka
-  'HRE': 'FVHA',  // Harare
-  'GAB': 'FGMY',  // Gaborone
-  'WDH': 'FYWH',  // Windhoek Hosea Kutako
-  'MPM': 'FQMA',  // Maputo
-  'TNR': 'FMMI',  // Antananarivo
-  'RUN': 'FMEE',  // Réunion Roland Garros
-  
-  // ==================== INTERNATIONAL - SOUTH AMERICA ====================
-  'GRU': 'SBGR',  // São Paulo Guarulhos
-  'CGH': 'SBSP',  // São Paulo Congonhas
-  'GIG': 'SBGL',  // Rio de Janeiro Galeão
-  'BSB': 'SBBR',  // Brasília
-  'EZE': 'SAEZ',  // Buenos Aires Ezeiza
-  'SCL': 'SCEL',  // Santiago Arturo Merino Benítez
-  'LIM': 'SPJC',  // Lima Jorge Chávez
-  'BOG': 'SKBO',  // Bogotá El Dorado
-  'MDE': 'SKRG',  // Medellín José María Córdova
-  'UIO': 'SEQM',  // Quito Mariscal Sucre
-  'GYE': 'SEGU',  // Guayaquil José Joaquín de Olmedo
-  'CCS': 'SVMI',  // Caracas Simón Bolívar
-  'PTY': 'MPTO',  // Panama Tocumen
-  'SJO': 'MROC',  // San José Juan Santamaría
-  'HOG': 'MUHG',  // Havana
-  'SDQ': 'MDSD',  // Santo Domingo Las Américas
-  'PUJ': 'MDPC',  // Punta Cana
-  'SJU': 'TJSJ',  // San Juan Luis Muñoz Marín
-  'KIN': 'MKJP'   // Kingston Norman Manley
-  }; 
-
-  const toICAO = (code) => {
-    const up = code?.trim().toUpperCase();
-    return ICAO[up] || (up?.length === 4 ? up : null);
-  };
-
-  const F = {
-    fto: 'ftoId', reg: 'aircraftRegMstId', aircraftType: 'aircraftTypeId',
-    func: 'pilotFuncPic', funcCopilot: 'pilotFuncCoPilot', funcInstructor:'pilotFuncInstructor',
-    funcDual: 'pilotFuncDual', funcP1US: 'pilotFuncP1Us', funcSolo: 'pilotFuncSolo',
-    studentName: 'otherPilotOrExaminer', studentLicense:'picLicenseNo',
-    purposeTraining: 'flyTrainingTestNormalIdTraining', purposeTest: 'flyTrainingTestNormalIdTest',
-    purposeNormal: 'flyTrainingTestNormalIdNormal', purposeCommercial: 'flyCommercialId',
-    purposeNonCommercial:'flyNonCommercialId',
-    dep: 'tkoffAerodrome', arr: 'lndgAerodrome',
-    depDate:'departuredate', depTime:'departuretime', arrDate:'arrivaldate', arrTime:'arrivaltime',
-    landings:'numberOfLandings',
-    dayTime: 'flyTimeIdDay', nightTime:'flyTimeIdNight', bothTime: 'flyTimeIdBoth',
-    exerciseType:'exerciseTypeId',
-    actInst: 'farInstrumentActual', actInstTime:'farInstrumentActualTime',
-    simInst: 'farInstrumentSimulated', simInstTime:'farInstrumentSimulatedTime',
-    pic: 'pilotInCommandIdCmbo',
-    verRole: 'verifiedById', verName: 'verifyPersonName', verStatus:'verificationStatus',
-    addBtn: 'btnAddAppTrnElbLndgTkOffDtl', submitBtn:'btnAddSubmit', draftBtn: 'btnDraft',
-  };
-
-  const el = (id) => document.getElementById(id);
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
-  // 🔥 Smart Polling for APKs
-  const waitForEl = async (id, timeout = 3000) => {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      const element = document.getElementById(id);
-      if (element) return element;
-      await sleep(100); 
-    }
-    return null;
-  };
-
-  const highlightField = (field, color = '#10b981') => {
-    if (!field) return;
-    field.style.outline = '3px solid ' + color;
-    field.style.outlineOffset = '2px';
-    field.style.boxShadow = '0 0 20px ' + color;
-    field.style.transition = 'all 0.3s ease';
-    setTimeout(() => {
-      if (field) { field.style.outline = ''; field.style.boxShadow = ''; }
-    }, 1500);
-  };
-
-  const fillField = (elem, val) => {
-    if (!elem) return;
-    elem.focus(); 
-    const ns = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-    if (ns) ns.call(elem, val); else elem.value = val;
-    ['input','change','blur'].forEach(t => elem.dispatchEvent(new Event(t, { bubbles: true })));
-    highlightField(elem);
-  };
-
-  const setChosen = (selectId, value) => {
-    return new Promise(async (resolve) => {
-      const sel = await waitForEl(selectId);
-      if (!sel) { _log('❌ setChosen: not found:', selectId); resolve(false); return; }
-      sel.value = value;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      if (typeof jQuery !== 'undefined' && jQuery(sel).data('chosen')) {
-        jQuery(sel).trigger('chosen:updated');
-      }
-      setTimeout(() => {
-        const container = document.querySelector('.chosen-container[id*="' + selectId + '"]');
-        if (container) {
-          const span = container.querySelector('.chosen-single span');
-          if (span) {
-            const opt = Array.from(sel.options).find(o => o.value == value);
-            if (opt) span.innerText = opt.text;
-          }
-        }
-        ['change','chosen:updated','keyup'].forEach(ev =>
-          sel.dispatchEvent(new Event(ev, { bubbles: true }))
-        );
-        highlightField(sel);
-        _log('✅ setChosen:', selectId, '=', value);
-        resolve(true);
-      }, 100); 
-    });
-  };
-
-  const fillAirport = async (fieldId, iataCode) => {
-    if (!iataCode || iataCode.length < 3) {
-      return false; 
-    }
-    
-    const codeUp = iataCode.trim().toUpperCase();
-    const icao = toICAO(codeUp);
-    const sel = await waitForEl(fieldId);
-    if (!sel) { 
-      _log('❌ Airport select not found:', fieldId); 
-      return false; 
-    }
-    
-    _log('🔍 Filling airport:', fieldId, 'IATA:', codeUp, 'ICAO:', icao || 'N/A');
-    await sleep(300);
-    
-    let found = null;
-    
-    if (icao) {
-      for (const o of sel.options) { 
-        if (o.value === icao) { found = o.value; break; } 
-      }
-      if (!found) {
-        for (const o of sel.options) { 
-          if (o.text.toUpperCase().includes(icao)) { found = o.value; break; } 
-        }
-      }
-    }
-    
-    if (!found) { 
-      for (const o of sel.options) { 
-        const txt = o.text.toUpperCase();
-        if (txt.includes('(' + codeUp + ')') || 
-            txt.includes(' ' + codeUp + ' ') ||
-            txt.includes('- ' + codeUp) ||
-            txt.includes(codeUp + ' -') ||
-            txt === codeUp) { 
-          found = o.value; 
-          break; 
-        } 
-      } 
-    }
-    
-    if (found) { 
-      await setChosen(fieldId, found);
-      _log('✅ Airport filled:', fieldId, '=', codeUp, '->', found);
-      return true; 
-    }
-    
-    _log('❌ Airport not found:', codeUp, 'in', fieldId);
-    return false;
-  };
-
-  const classifyTime = (dep, arr) => {
-    if (!dep || !arr) return 'day';
-    const toMins = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
-    const DAY_START = 6 * 60, DAY_END = 18 * 60;
-    const depMins = toMins(dep), arrMins = toMins(arr);
-    const depIsDay = depMins >= DAY_START && depMins <= DAY_END;
-    const arrIsDay = arrMins >= DAY_START && arrMins <= DAY_END;
-    if (depIsDay && arrIsDay) return 'day';
-    if (!depIsDay && !arrIsDay) return 'night';
-    return 'both';
-  };
-
-  const calcDur = (dep, arr) => {
-    if (!dep || !arr) return '00:00';
-    const [dh,dm] = dep.split(':').map(Number);
-    const [ah,am] = arr.split(':').map(Number);
-    let dM = dh*60+dm, aM = ah*60+am;
-    if (aM < dM) aM += 1440;
-    const tot = aM - dM;
-    return String(Math.floor(tot/60)).padStart(2,'0') + ':' + String(tot%60).padStart(2,'0');
-  };
-
-  window.__disha_debugAirports = () => {
-    const depSelect = document.getElementById('tkoffAerodrome');
-    const arrSelect = document.getElementById('lndgAerodrome');
-    _log('🔍 Airport Debug - Dep:', depSelect?.value, 'Arr:', arrSelect?.value);
-    _post({ type: 'AIRPORT_DEBUG', data: { departure: depSelect?.value, arrival: arrSelect?.value } });
-  };
-
-  window.__disha_searchPilot = (query) => {
-    _log('🔍 Searching pilot:', query);
-    State.pilotSearchActive = true;
-    _post({ type: 'PILOT_SEARCH_STARTED', data: { query } });
-
-    const cmboContainer = document.getElementById('pilotInCommandIdCmbo_chosen');
-    if (cmboContainer) {
-      cmboContainer.classList.add('chosen-container-active', 'chosen-with-drop');
-      cmboContainer.style.display = 'block';
-    }
-
-    if (typeof window.getPilotList === 'function') {
-      try { window.getPilotList(query, 'pilotInCommandIdCmbo'); } catch(e) {}
-    }
-
-    const cmboChosenInput = document.querySelector('#pilotInCommandIdCmbo_chosen .chosen-search-input');
-    if (cmboChosenInput) {
-      cmboChosenInput.value = query;
-      cmboChosenInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    const picSel = document.getElementById(F.pic);
-    if (picSel) {
-      const mo = new MutationObserver(() => {
-        const opts = Array.from(picSel.options)
-          .filter(o => o.value && o.value !== '-1' && o.value !== '0')
-          .map(o => ({ v: o.value, t: o.text.trim() }));
-        if (opts.length > 0) {
-          mo.disconnect();
-          _post({ type: 'PILOT_RESULTS', data: opts });
-        }
-      });
-      mo.observe(picSel, { childList: true });
-      setTimeout(() => {
-        mo.disconnect();
-        const opts = Array.from(picSel.options)
-          .filter(o => o.value && o.value !== '-1')
-          .map(o => ({ v: o.value, t: o.text.trim() }));
-        if (opts.length > 0) _post({ type: 'PILOT_RESULTS', data: opts });
-        else _post({ type: 'PILOT_SEARCH_NO_RESULTS', data: { query } });
-      }, 4000);
-    }
-  };
-
-  window.__disha_selectPilot = async (value) => {
-    const picSel = await waitForEl(F.pic);
-    if (!picSel) return;
-
-    const opt = Array.from(picSel.options).find(o => o.value === value);
-    const text = opt ? opt.text.trim() : value;
-
-    _log('✅ Pilot selected:', text);
-    State.pilotSelected = true;
-    _post({ type: 'PILOT_SELECTION_STARTED', data: { value, text } });
-
-    picSel.value = value;
-    if (typeof jQuery !== 'undefined') {
-      jQuery('#pilotInCommandIdCmbo').val(value).trigger('chosen:updated');
-    }
-    if (typeof jQuery !== 'undefined') {
-      jQuery('#pilotInCommandIdCmbo').trigger('change');
-    }
-
-    await sleep(250); // Buffer for APKs
-    try {
-      const token = document.querySelector("meta[name='_csrf']")?.getAttribute('content') || '';
-      const category = document.getElementById('categoryHelicopter')?.checked ? '4000006' : '4000007';
-      const url = 'web?requestType=ApplicationRH&actionVal=loadCplDetails&queryType=Select&screenId=4000006&_csrf=' + token + '&pilotInCommandId=' + value + '&aircraftCategory=' + category;
-      fetch(url, { method: 'POST', credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(data => {
-          const licNo = data.cplLicenseNo || data.licenseNo || '';
-          if (licNo) {
-            const licField = document.getElementById('picLicenseNo');
-            if (licField) {
-              licField.removeAttribute('disabled');
-              const ns = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-              if (ns) ns.call(licField, licNo); else licField.value = licNo;
-              ['input','change'].forEach(t => licField.dispatchEvent(new Event(t, { bubbles: true })));
-            }
-          }
-          _post({ type: 'PILOT_SELECTED', data: { v: value, text, licenseNo: licNo, success: true } });
-        });
-    } catch(e) {
-      _post({ type: 'PILOT_SELECTED', data: { v: value, text, licenseNo: '', success: true } });
-    }
-  };
-
-  window.__disha_fillFlight = async (flight, manualSettings = {}) => {
-    _log('✈️ Enhanced fill flight (APK Polling Active):', flight.flightNumber);
-    
-    const formReady = await waitForEl(F.depDate);
-    if (!formReady) {
-       _log('❌ Form failed to load in time.');
-       _post({ type: 'ADD_ERROR', data: 'DGCA Form not ready' });
-       return;
-    }
-
-    const today = new Date();
-    const dateToUse = manualSettings.date || flight.date || String(today.getDate()).padStart(2,'0') + '/' + String(today.getMonth()+1).padStart(2,'0') + '/' + today.getFullYear();
-    const depTime = manualSettings.depTime || flight.depTime;
-    const arrTime = manualSettings.arrTime || flight.arrTime;
-    const departure = manualSettings.departure || flight.departure;
-    const arrival = manualSettings.arrival || flight.arrival;
-    const landings = manualSettings.landings || '1';
-    const flightTimeType = manualSettings.flightTimeType;
-    
-    fillField(el(F.depDate), dateToUse);
-    fillField(el(F.arrDate), dateToUse);
-    fillField(el(F.depTime), depTime);
-    fillField(el(F.arrTime), arrTime);
-    
-    let depFilled = false, arrFilled = false;
-    if (departure) {
-      depFilled = await fillAirport(F.dep, departure);
-    }
-    if (arrival) {
-      arrFilled = await fillAirport(F.arr, arrival);
-    }
-    if (!depFilled || !arrFilled) {
-      _post({ type: 'AIRPORT_WARNING', data: { departure, depFilled, arrival, arrFilled } });
-    }
-    
-    fillField(el('numberOfLandings'), landings);
-    
-    // Set flight time type & Handle Day/Night Durations
-    let dn = flightTimeType;
-    if (!dn) dn = classifyTime(depTime, arrTime);
-    const ftFieldId = dn === 'day' ? F.dayTime : dn === 'night' ? F.nightTime : F.bothTime;
-    const ftField = el(ftFieldId);
-    
-    if (ftField) {
-      ftField.checked = true;
-      ftField.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      
-      let dEl = el('flightTimeDay');
-      let nEl = el('flightTimeNight');
-      let totEl = el('totalFlightTime');
-      
-      for (let i = 0; i < 10 && (!dEl || dEl.disabled); i++) {
-        await sleep(200);
-        dEl = el('flightTimeDay');
-        nEl = el('flightTimeNight');
-        totEl = el('totalFlightTime');
-      }
-
-      const totVal = calcDur(depTime, arrTime);
-
-      // Use standard filling to register the text boxes
-      if (dn === 'both') {
-        if (dEl && manualSettings.dayDuration) fillField(dEl, manualSettings.dayDuration);
-        if (nEl && manualSettings.nightDuration) fillField(nEl, manualSettings.nightDuration);
-      } else if (dn === 'day') {
-        if (dEl) fillField(dEl, totVal);
-        if (nEl) fillField(nEl, '00:00');
-      } else if (dn === 'night') {
-        if (dEl) fillField(dEl, '00:00');
-        if (nEl) fillField(nEl, totVal);
-      }
-      
-      // Let DGCA run its buggy math scripts...
-      await sleep(800); 
-      
-      // ...Then OVERRIDE the total box without enabling it (avoids DGCA double-counting)
-      if (totEl && totVal !== '00:00') {
-         // totEl.value = totVal; // Hard assignment without triggering events
-         highlightField(totEl);
-      }
-    }
-    
-    const commEl = el('flyCommercialId');
-    if (commEl) { commEl.checked = true; commEl.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
-    await sleep(200);
-    
-    const exEl = await waitForEl('exerciseTypeId');
-    if (exEl) {
-      for (const o of exEl.options) {
-        if (o.text.includes('General') || o.text.includes('Line Flying')) {
-          await setChosen('exerciseTypeId', o.value);
-          break;
-        }
-      }
-    }
-    
-    const actInst = el(F.actInst);
-    if (actInst && !actInst.checked) {
-      actInst.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await sleep(150);
-      if (!actInst.checked) { actInst.checked = true; }
-    }
-    await sleep(500);
-    
-    // Exact Total Duration for Actual Instrument Time (Duration - 15 mins)
-    const dur2 = calcDur(depTime, arrTime);
-    if (dur2 && dur2 !== '00:00') {
-      let [h, m] = dur2.split(':').map(Number);
-      let tMins = h * 60 + m - 15;
-      if (tMins < 0) tMins = 0;
-      let actDur = String(Math.floor(tMins/60)).padStart(2,'0') + ':' + String(tMins%60).padStart(2,'0');
-
-      let actTimeEl = el(F.actInstTime);
-      for (let i = 0; i < 5 && !actTimeEl; i++) { await sleep(300); actTimeEl = el(F.actInstTime); }
-      if (actTimeEl) fillField(actTimeEl, actDur); 
-    }
-    
-    const picWanted = manualSettings.pic !== undefined ? manualSettings.pic : true;
-    const pilotPIC = document.getElementById('pilotFuncPic');
-    if (pilotPIC) {
-      pilotPIC.checked = picWanted;
-      try { if (typeof window.showHidePilotInCmd === 'function') window.showHidePilotInCmd(); } catch(e) {}
-    }
-    
-    if (manualSettings.registration) { 
-      await setChosen(F.reg, manualSettings.registration);
-      await sleep(500); 
-    }
-    
-    if (manualSettings.copilot && typeof window.__disha_searchPilot === 'function') {
-      window.__disha_searchPilot(manualSettings.copilot);
-      await sleep(800);
-      if (window.__disha_selectPilot) {
-        await window.__disha_selectPilot(manualSettings.copilot);
-        await sleep(500);
-      }
-    }
-    
-    _post({ type: 'MANUAL_FILL_SUCCESS', data: flight.flightNumber });
-  };
-
-  window.__disha_updateField = async (field, value) => {
-    _log('🔄 Manual sync - Field:', field, 'Value:', value);
-    
-    const fieldMap = {
-      'departure': { id: 'tkoffAerodrome', type: 'airport', selector: '#tkoffAerodrome, #tkoffAerodrome_chosen .chosen-single span' },
-      'arrival': { id: 'lndgAerodrome', type: 'airport', selector: '#lndgAerodrome, #lndgAerodrome_chosen .chosen-single span' },
-      'depTime': { id: 'departuretime', type: 'input' },
-      'arrTime': { id: 'arrivaltime', type: 'input' },
-      'date': { id: 'departuredate', type: 'input' },
-      'landings': { id: 'numberOfLandings', type: 'input' },
-      'registration': { id: 'aircraftRegMstId', type: 'select' },
-      'copilot': { id: 'pilotInCommandIdCmbo', type: 'select' },
-      'dayDuration': { id: 'flightTimeDay', type: 'input' },
-      'nightDuration': { id: 'flightTimeNight', type: 'input' }
-    };
-    
-    const mapping = fieldMap[field];
-    if (!mapping) return;
-    
-    if (mapping.type === 'airport') {
-      if (value && value.length >= 3) {
-        const filled = await fillAirport(mapping.id, value);
-        if (filled) {
-          if (field === 'departure' && typeof window.getAerodromeDetail === 'function') window.getAerodromeDetail('tkoffAerodrome');
-          if (field === 'arrival' && typeof window.getAerodromeDetail === 'function') window.getAerodromeDetail('lndgAerodrome');
-          _post({ type: 'FIELD_UPDATE_SUCCESS', data: { field, value } });
-        }
-      }
-      return; 
-    }
-    
-    const element = el(mapping.id);
-    if (!element) return;
-    
-    if (element.tagName === 'SELECT') {
-      let selected = false;
-      for (let i = 0; i < element.options.length; i++) {
-        if (element.options[i].value === value || element.options[i].text.includes(value)) {
-          element.selectedIndex = i;
-          selected = true;
-          break;
-        }
-      }
-      
-      if (selected) {
-        element.dispatchEvent(new Event('change', { bubbles: true }));
-        if (typeof jQuery !== 'undefined' && jQuery(element).data('chosen')) jQuery(element).trigger('chosen:updated');
-        
-        if (field === 'registration') {
-          if (typeof window.getAircraftType === 'function') window.getAircraftType(value);
-          if (typeof window.getAircraftDetails === 'function') window.getAircraftDetails(value);
-        }
-        _post({ type: 'FIELD_UPDATE_CONFIRMED', data: { field, value } });
-      } else {
-        if (field === 'copilot' && typeof window.__disha_searchPilot === 'function') window.__disha_searchPilot(value);
-      }
-    }
-    highlightField(element, '#10b981');
-  };
-  
-  window.__disha_selectReg = async (value) => {
-    await setChosen(F.reg, value);
-    const sel = el(F.reg);
-    const text = sel?.options[sel.selectedIndex]?.text?.trim() || value;
-    _post({ type: 'REG_SELECTED', data: text });
-  };
-
-  window.__disha_togglePIC = (checked) => {
-    State.picEnabled = checked;
-    const picEl = el(F.func);
-    if (picEl) {
-      picEl.checked = checked;
-      try { if (typeof window.showHidePilotInCmd === 'function') window.showHidePilotInCmd(); } catch(e) {}
-      try { if (typeof window.checkPic === 'function') window.checkPic(); } catch(e) {}
-      try { if (typeof window.fnCheckPicByVirtue === 'function') window.fnCheckPicByVirtue(); } catch(e) {}
-      if (typeof jQuery !== 'undefined') jQuery(picEl).trigger('change');
-      
-      if (checked) {
-        setTimeout(() => {
-          try { if (typeof window.getPilotList === 'function') window.getPilotList('', 'pilotInCommandIdCmbo'); } catch(e) {}
-          const cmboContainer = document.getElementById('pilotInCommandIdCmbo_chosen');
-          if (cmboContainer) {
-            cmboContainer.classList.add('chosen-container-active', 'chosen-with-drop');
-            cmboContainer.style.display = 'block';
-          }
-        }, 500);
-      } else {
-        const coPilotSelect = document.getElementById('pilotInCommandIdCmbo');
-        if (coPilotSelect) {
-          coPilotSelect.value = '-1';
-          if (typeof jQuery !== 'undefined') jQuery(coPilotSelect).trigger('chosen:updated');
-          coPilotSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-      highlightField(picEl, checked ? '#10b981' : '#f59e0b');
-    }
-  };
-
-  window.__disha_setVerification = async () => {
-    await setChosen(F.verRole, '5006000296');
-    await sleep(300);
-    const nameEl = el(F.verName);
-    if (nameEl) {
-      for (const o of nameEl.options) {
-        if (o.value === 'OOPRM20200000030042') { await setChosen(F.verName, 'OOPRM20200000030042'); break; }
-      }
-    }
-    await sleep(300);
-    const cbEl = el(F.verStatus);
-    if (cbEl && !cbEl.checked) {
-      cbEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await sleep(150);
-      if (!cbEl.checked) { cbEl.checked = true; }
-    }
-    _post({ type: 'VERIFICATION_DONE' });
-  };
-
-  window.__disha_addEntry = async () => {
-    _log('📝 Attempting to click ADD button...');
-    
-    let addBtn = el(F.addBtn);
-    if (!addBtn) { addBtn = document.getElementById('btnAddAppTrnElbLndgTkOffDtl'); }
-    if (!addBtn) { addBtn = document.querySelector('button[value="Add"]'); }
-    if (!addBtn) { addBtn = document.querySelector('button[name="btnAddAppTrnElbLndgTkOffDtl"]'); }
-    
-    if (!addBtn) {
-      _log('❌ ADD button not found!');
-      _post({ type: 'ADD_ERROR', data: 'ADD button not found' });
-      return;
-    }
-
-    await window.__disha_setVerification();
-    await sleep(300);
-
-    // FINAL SAFETY LOCK: Erase DGCA's math right before taking snapshot
-    const dTime = el('departuretime')?.value;
-    const aTime = el('arrivaltime')?.value;
-    const tEl = el('totalFlightTime');
-    if (dTime && aTime && tEl) {
-        const trueTot = calcDur(dTime, aTime);
-        if (trueTot !== '00:00') tEl.value = trueTot; 
-    }
-
-    const snapshotData = window.__disha_snapshot();
-    
-    // FIX DOUBLE COUNTING: Clear DGCA's native totalFlightTime right before submission
-    if (tEl) {
-        tEl.value = '';
-    }
-
-    _log('✅ ADD button found, clicking once...');
-    if (typeof window.fnAddAppTrnElbLndgTkOffDtl === 'function') {
-      window.fnAddAppTrnElbLndgTkOffDtl(addBtn);
-    } else {
-      addBtn.click();
-    }
-    
-    await sleep(800);
-    _post({ type: 'ADD_COMPLETE', data: snapshotData });
-  };
-
-  window.__disha_submit = () => {
-    const btn = el(F.submitBtn) || el('btnAddSubmit');
-    if (!btn) { _post({ type: 'ADD_ERROR', data: 'Submit button not found' }); return; }
-    btn.click();
-    setTimeout(() => _post({ type: 'SUBMIT_DONE' }), 1200);
-  };
-
-  window.__disha_waitForRegistration = async () => {
-    let attempts = 0;
-    while (attempts < 20) {
-      const regSelect = document.getElementById('aircraftRegMstId');
-      if (regSelect && regSelect.options.length > 1) {
-        const options = Array.from(regSelect.options).filter(o => o.value !== '-1');
-        if (options.length > 0) {
-          _post({ type: 'REGISTRATION_OPTIONS_LOADED', data: options.map(o => ({ value: o.value, text: o.text })) });
-          return true;
-        }
-      }
-      await sleep(500);
-      attempts++;
-    }
-    return false;
-  };
-
-  window.__disha_autoFTO = async () => {
-    const ftoEl = await waitForEl(F.fto);
-    if (!ftoEl) return;
-    
-    for (const o of ftoEl.options) {
-      if (o.value === '1002' || o.text.includes('Air India Express')) {
-        ftoEl.value = '1002';
-        ftoEl.dispatchEvent(new Event('change', { bubbles: true }));
-        _post({ type: 'FTO_AUTO_SELECTED', data: o.text || 'Air India Express' });
-        await sleep(1000);
-        await window.__disha_waitForRegistration();
-        setTimeout(() => window.__disha_broadcast(), 500);
-        return;
-      }
-    }
-  };
-
-  window.__disha_broadcast = () => {
-    const regEl = el(F.reg);
-    const picEl = el(F.pic);
-    const getOpts = (sel) => {
-      if (!sel) return [];
-      return Array.from(sel.options).filter(o => o.value && o.value !== '-1' && o.value !== '0').map(o => ({ value: o.value, text: o.text.trim() }));
-    };
-    _post({ type: 'DROPDOWN_BROADCAST', data: { reg: { options: getOpts(regEl) }, copilot: { options: getOpts(picEl) } } });
-  };
-
-  window.__disha_snapshot = () => {
-    const getChosen = (id) => {
-      const e = el(id);
-      if (!e || e.tagName !== 'SELECT') return null;
-      const val = e.value;
-      if (!val || val === '-1' || val === '0') return null;
-      const opt = Array.from(e.options).find(o => o.value === val);
-      if (opt && opt.text && !opt.text.includes('Select')) return opt.text.trim();
-      return null;
-    };
-    
-    const getValue = (id) => {
-      const e = el(id);
-      if (!e) return null;
-      const val = e.value;
-      if (!val || val === '-1' || val === '' || val === 'Select') return null;
-      return val;
-    };
-    
-    const getCheckbox = (id) => {
-      const e = el(id);
-      if (!e) return null;
-      if (e.checked) return '✓';
-      return null;
-    };
-    
-    return [
-      { l: 'FTO / Operator', v: getChosen('ftoId') || getValue('otherFtoName') },
-      { l: 'Registration', v: getChosen('aircraftRegMstId') || getValue('otherAircraftRegNo') },
-      { l: 'PIC', v: getCheckbox('pilotFuncPic') },
-      { l: 'Co-Pilot', v: getChosen('pilotInCommandIdCmbo') || getValue('otherPilotOrExaminer') },
-      { l: 'Flight Purpose', v: (() => {
-        if (getCheckbox('flyCommercialId')) return 'Commercial';
-        if (getCheckbox('flyNonCommercialId')) return 'Non-Commercial';
-        return null;
-      })() },
-      { l: 'Exercise Type', v: getChosen('exerciseTypeId') || getValue('exerciseTypeName') },
-      { l: 'Departure Airport', v: getChosen('tkoffAerodrome') || getValue('otherTkoffAerodrome') },
-      { l: 'Departure Date', v: getValue('departuredate') },
-      { l: 'Departure Time', v: getValue('departuretime') },
-      { l: 'Arrival Airport', v: getChosen('lndgAerodrome') || getValue('otherLndgAerodrome') },
-      { l: 'Arrival Date', v: getValue('arrivaldate') },
-      { l: 'Arrival Time', v: getValue('arrivaltime') },
-      { l: 'Number of Landings', v: getValue('numberOfLandings') || '1' },
-      { l: 'Flight Time Type', v: (() => {
-        if (getCheckbox('flyTimeIdDay')) return 'Day';
-        if (getCheckbox('flyTimeIdNight')) return 'Night';
-        if (getCheckbox('flyTimeIdBoth')) return 'Day + Night';
-        return null;
-      })() },
-      { l: 'Day Duration', v: getValue('flightTimeDay') },
-      { l: 'Night Duration', v: getValue('flightTimeNight') },
-      { l: 'Total Duration', v: getValue('totalFlightTime') },
-      { l: 'Actual Instrument', v: getCheckbox('farInstrumentActual') },
-      { l: 'Actual Instrument Time', v: getValue('farInstrumentActualTime') },
-      { l: 'Verifier Name', v: getChosen('verifyPersonName') }
-    ];
-  };
-
-  setTimeout(() => window.__disha_autoFTO(), 1500);
-  setTimeout(() => window.__disha_broadcast(), 2500);
-  setTimeout(() => window.__disha_debugAirports(), 3000);
-  _log('✅ ENHANCED AUTOMATION_JS v12.2 ready');
-  _post({ type: 'LOGBOOK_AUTOMATION_READY' });
-})();
-`;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -1046,6 +34,18 @@ const calcDur = (dep, arr) => {
   if (arrM < depM) arrM += 1440;
   const tot = arrM - depM;
   return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
+};
+const formatTime = (value) => {
+  const v = value.replace(/\D/g, '').slice(0, 4); // Keep only numbers, max 4
+  if (v.length >= 3) return `${v.slice(0, 2)}:${v.slice(2)}`;
+  return v;
+};
+
+const formatDate = (value) => {
+  const v = value.replace(/\D/g, '').slice(0, 8); // Keep only numbers, max 8
+  if (v.length >= 5) return `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
+  if (v.length >= 3) return `${v.slice(0, 2)}/${v.slice(2)}`;
+  return v;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1078,7 +78,7 @@ export default function App() {
   const [fillElogbookSelected, setFillElogbookSelected] = useState(false);
   const [missionSelected, setMissionSelected] = useState(false);
   const [protocolSelected, setProtocolSelected] = useState(false);
-  const [manualEntryMode, setManualEntryMode] = useState(false);
+  const [manualEntryMode, setManualEntryMode] = useState(true); // Changed to default true
   const [directManualMode, setDirectManualMode] = useState(false);
   const [copilotFeedback, setCopilotFeedback] = useState({ searching: false, selected: false, message: '' });
   const [ssoVisible, setSsoVisible] = useState(false);
@@ -1096,7 +96,8 @@ export default function App() {
   const protocolSelectedRef = useRef(false);
   const copilotSearchTimer = useRef(null);
   const formDataRef = useRef(formData);
-const isProcessingRef = useRef(false);
+  const isProcessingRef = useRef(false);
+  const keepTemplateRef = useRef(false);
 
   // Logbook automation state
   const [flightQueue, setFlightQueue] = useState([]);
@@ -1105,7 +106,7 @@ const isProcessingRef = useRef(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [reviewPanelOpen, setReviewPanelOpen] = useState(false);
   const [snapshotFields, setSnapshotFields] = useState([]);
-  const [registrationStep, setRegistrationStep] = useState({ selected: false, value: '', options: [] });
+  const [registrationStep, setRegistrationStep] = useState({ selected: false, value: '', options: [], searchQuery: '' });
   const [picStep, setPicStep] = useState({ selected: false, checked: false });
   const [copilotStep, setCopilotStep] = useState({ selected: false, value: '', options: [], searchQuery: '' });
   const [logbookStatus, setLogbookStatus] = useState({
@@ -1116,10 +117,10 @@ const isProcessingRef = useRef(false);
   const [loginError, setLoginError] = useState('');
   const [lastUsedReg, setLastUsedReg] = useState('');
   const [lastUsedCopilot, setLastUsedCopilot] = useState('');
+  const [keepTemplate, setKeepTemplate] = useState(false);
   
   // Trial lock state
-  const [isLocked, setIsLocked] = useState(false);
-  const [daysRemaining, setDaysRemaining] = useState(15);
+
 
   useEffect(() => { phaseRef.current = phase; }, [phase]);
   useEffect(() => { phaseRef2.current = phaseRef.current; }, [phase]);
@@ -1127,34 +128,10 @@ const isProcessingRef = useRef(false);
   useEffect(() => { missionSelectedRef.current = missionSelected; }, [missionSelected]);
   useEffect(() => { protocolSelectedRef.current = protocolSelected; }, [protocolSelected]);
   useEffect(() => { formDataRef.current = formData; }, [formData]);
+  useEffect(() => { keepTemplateRef.current = keepTemplate; }, [keepTemplate]);
 
   // Trial lock with error handling
-  useEffect(() => {
-    const checkTrialStatus = async () => {
-      try {
-        const firstLaunch = await SecureStore.getItemAsync('install_date');
-        const now = new Date().getTime();
-        const fifteenDaysInMs = 15 * 24 * 60 * 60 * 1000;
 
-        if (!firstLaunch) {
-          await SecureStore.setItemAsync('install_date', now.toString());
-        } else {
-          const installTimestamp = parseInt(firstLaunch);
-          const expiryDate = installTimestamp + fifteenDaysInMs;
-          if (now > expiryDate) {
-            setIsLocked(true);
-          } else {
-            const diff = expiryDate - now;
-            setDaysRemaining(Math.ceil(diff / (1000 * 60 * 60 * 24)));
-          }
-        }
-      } catch (e) { 
-        console.log('Trial check error:', e);
-        setIsLocked(false);
-      }
-    };
-    checkTrialStatus();
-  }, []);
 
   // Load saved credentials
   useEffect(() => {
@@ -1185,6 +162,44 @@ const isProcessingRef = useRef(false);
     }
   }, [inject, manualEntryMode]);
 
+  const handleSwapAirports = useCallback(() => {
+    const tempDep = formData.departure || currentFlight?.departure || '';
+    const tempArr = formData.arrival || currentFlight?.arrival || '';
+    updateFormField('departure', tempArr);
+    updateFormField('arrival', tempDep);
+    if(currentFlight) {
+        setCurrentFlight(prev => ({...prev, departure: tempArr, arrival: tempDep}));
+    }
+  }, [formData, currentFlight, updateFormField]);
+
+const handleDayDurationChange = (text) => {
+      const formattedText = formatTime(text);
+      updateFormField('dayDuration', formattedText);
+      const tot = calcDur(formData.depTime || currentFlight?.depTime, formData.arrTime || currentFlight?.arrTime);
+      if(tot !== '—' && formattedText.length === 5 && formattedText.includes(':')) {
+          const tM = parseInt(tot.split(':')[0])*60 + parseInt(tot.split(':')[1]);
+          const dM = parseInt(formattedText.split(':')[0])*60 + parseInt(formattedText.split(':')[1]);
+          if (!isNaN(tM) && !isNaN(dM) && tM >= dM) {
+             const nM = tM - dM;
+             updateFormField('nightDuration', String(Math.floor(nM/60)).padStart(2,'0') + ':' + String(nM%60).padStart(2,'0'));
+          }
+      }
+  };
+
+  const handleNightDurationChange = (text) => {
+      const formattedText = formatTime(text);
+      updateFormField('nightDuration', formattedText);
+      const tot = calcDur(formData.depTime || currentFlight?.depTime, formData.arrTime || currentFlight?.arrTime);
+      if(tot !== '—' && formattedText.length === 5 && formattedText.includes(':')) {
+          const tM = parseInt(tot.split(':')[0])*60 + parseInt(tot.split(':')[1]);
+          const nM = parseInt(formattedText.split(':')[0])*60 + parseInt(formattedText.split(':')[1]);
+          if (!isNaN(tM) && !isNaN(nM) && tM >= nM) {
+             const dM = tM - nM;
+             updateFormField('dayDuration', String(Math.floor(dM/60)).padStart(2,'0') + ':' + String(dM%60).padStart(2,'0'));
+          }
+      }
+  };
+
   // Unified Flight Payload Creator
 const getMergedFlightData = useCallback(() => {
     return {
@@ -1197,7 +212,7 @@ const getMergedFlightData = useCallback(() => {
         date: formData.date || currentFlight?.date || new Date().toLocaleDateString('en-GB')
       },
       settings: {
-        landings: formData.landings || '1',
+        landings: '1',
         flightTimeType: formData.flightTimeType || 'day',
         dayDuration: formData.dayDuration || '',
         nightDuration: formData.nightDuration || '',
@@ -1210,13 +225,13 @@ const getMergedFlightData = useCallback(() => {
 
 
   const handleFillAndAdd = useCallback(() => {
-if (isProcessingRef.current) return;
-    if (!currentFlight && !directManualMode) { 
+    if (isProcessingRef.current) return;
+    if (!currentFlight && !directManualMode && !manualEntryMode) { 
       Alert.alert('No Flight', 'Select a flight first or tap NEW MANUAL'); 
       return; 
     }
-isProcessingRef.current = true;
-setIsProcessing(true);    
+    isProcessingRef.current = true;
+    setIsProcessing(true);    
     setTimeout(() => {
       const merged = getMergedFlightData();
       inject(`
@@ -1240,7 +255,7 @@ setIsProcessing(true);
         })();
       `);
     }, 500); 
-}, [currentFlight, directManualMode, getMergedFlightData, inject, isProcessing]);
+}, [currentFlight, directManualMode, manualEntryMode, getMergedFlightData, inject, isProcessing]);
 
   const startDirectManualEntry = useCallback(() => {
     setDirectManualMode(true);
@@ -1252,7 +267,7 @@ setIsProcessing(true);
       departure: '', arrival: '', depTime: '', arrTime: '', date: new Date().toLocaleDateString('en-GB'),
       flightNumber: '', landings: '1', flightTimeType: 'day', registration: '', copilot: '', dayDuration: '', nightDuration: ''
     });
-    setRegistrationStep({ selected: false, value: '', options: [] });
+    setRegistrationStep({ selected: false, value: '', options: [], searchQuery: '' });
     setPicStep({ selected: false, checked: false });
     setCopilotStep({ selected: false, value: '', options: [], searchQuery: '' });
     setManualEntryMode(true);
@@ -1275,7 +290,7 @@ setIsProcessing(true);
       departure: '', arrival: '', depTime: '', arrTime: '', date: new Date().toLocaleDateString('en-GB'),
       flightNumber: '', landings: '1', flightTimeType: 'day', registration: '', copilot: '', dayDuration: '', nightDuration: ''
     });
-    setRegistrationStep(prev => ({ ...prev, selected: false, value: '' }));
+    setRegistrationStep(prev => ({ ...prev, selected: false, value: '', searchQuery: '' }));
     setPicStep({ selected: false, checked: false });
     setCopilotStep({ selected: false, value: '', options: [], searchQuery: '' });
   }, []);
@@ -1286,14 +301,14 @@ setIsProcessing(true);
     setCaptchaImg(''); setCaptchaInput(''); setLoginError('');
     setOtpValue(''); setFlightQueue([]); setCurrentFlight(null);
     setSelectedFlightIndex(-1); isProcessingRef.current = false;
-setIsProcessing(false);
+    setIsProcessing(false);
     setReviewPanelOpen(false); setSnapshotFields([]); setRosterSource('');
     setLogbookStatus({ fto:'Auto-selecting…', registration:'—', copilot:'—', status:'CONNECTED', flight:'READY' });
-    setRegistrationStep({ selected:false, value:'', options:[] });
+    setRegistrationStep({ selected:false, value:'', options:[], searchQuery: '' });
     setPicStep({ selected:false, checked:false });
     setCopilotStep({ selected:false, value:'', options:[], searchQuery:'' });
     setFillElogbookSelected(false); setMissionSelected(false); setProtocolSelected(false);
-    setManualEntryMode(false); setDirectManualMode(false);
+    setManualEntryMode(true); setDirectManualMode(false);
     setFormData({ departure: '', arrival: '', depTime: '', arrTime: '', date: '', flightNumber: '', landings: '1', flightTimeType: 'day', registration: '', copilot: '', dayDuration: '', nightDuration: '' });
   }, []);
 
@@ -1302,13 +317,13 @@ setIsProcessing(false);
     setCaptchaImg(''); setCaptchaInput(''); setLoginError(''); setOtpValue('');
     setCurrentFlight(null); setSelectedFlightIndex(-1);
     isProcessingRef.current = false;
-setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
+    setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
     setLogbookStatus(prev => ({ fto:'Auto-selecting…', registration:'Select aircraft', copilot:'Select co-pilot', status:'Ready', flight: prev.flight }));
-    setRegistrationStep({ selected:false, value:'', options:[] });
+    setRegistrationStep({ selected:false, value:'', options:[], searchQuery:'' });
     setPicStep({ selected:false, checked:false });
     setCopilotStep({ selected:false, value:'', options:[], searchQuery:'' });
     setFillElogbookSelected(false); setMissionSelected(false); setProtocolSelected(false);
-    setManualEntryMode(false);
+    setManualEntryMode(true);
     inject('if(window.__disha_reset) window.__disha_reset();');
   }, [inject]);
 
@@ -1417,7 +432,7 @@ setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
     setSelectedFlightIndex(index);
     const flight = flightQueue[index];
     setCurrentFlight(flight);
-    setRegistrationStep(prev => ({ selected: false, value: '', options: prev.options }));
+    setRegistrationStep(prev => ({ selected: false, value: '', options: prev.options, searchQuery: '' }));
     setPicStep({ selected: false, checked: false });
     setCopilotStep({ selected: false, value: '', options: [], searchQuery: '' });
     setReviewPanelOpen(false);
@@ -1428,7 +443,7 @@ setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
       landings: '1', flightTimeType: 'day', registration: '', copilot: '', dayDuration: '', nightDuration: ''
     });
     if (lastUsedReg) {
-      setRegistrationStep({ selected: true, value: lastUsedReg, options: [] });
+      setRegistrationStep(prev => ({ ...prev, selected: true, value: lastUsedReg, searchQuery: lastUsedReg }));
       setTimeout(() => inject(`if(window.__disha_selectReg) window.__disha_selectReg(${JSON.stringify(lastUsedReg)});`), 1000);
     }
     if (lastUsedCopilot) {
@@ -1438,7 +453,7 @@ setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
   };
 
   const handleRegistrationSelect = (value) => {
-    setRegistrationStep(prev => ({ ...prev, selected: true, value }));
+    setRegistrationStep(prev => ({ ...prev, selected: true, value, searchQuery: value }));
     setLastUsedReg(value);
     updateFormField('registration', value);
     setTimeout(() => {
@@ -1480,19 +495,22 @@ setIsProcessing(false); setReviewPanelOpen(false); setSnapshotFields([]);
   };
 
   const handleSubmitToEGCA = () => {
-isProcessingRef.current = true;
-setIsProcessing(true);
+    isProcessingRef.current = true;
+    setIsProcessing(true);
     inject('if(window.__disha_submit) window.__disha_submit();');
     setTimeout(() => {
-isProcessingRef.current = false;
-setIsProcessing(false);
+      isProcessingRef.current = false;
+      setIsProcessing(false);
       setReviewPanelOpen(false);
       setSelectedFlightIndex(-1);
-      setCurrentFlight(null);
+      if(!keepTemplateRef.current) {
+        setCurrentFlight(null);
+      }
+      setKeepTemplate(false);
     }, 3000);
   };
 
-  const handleRefreshCaptcha = () => {
+const handleRefreshCaptcha = () => {
     inject(`
       const btn = document.getElementById('refresh') || document.querySelector('[onclick*="refresh" i]');
       if (btn) btn.click();
@@ -1507,7 +525,20 @@ setIsProcessing(false);
   const handleLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: () => { resetToLogin(); inject(`window.location.href = '${EGCA_URL}';`); } }
+      { 
+        text: 'Logout', 
+        style: 'destructive', 
+        onPress: async () => { 
+          try {
+            await SecureStore.deleteItemAsync('egca_id');
+            await SecureStore.deleteItemAsync('egca_password');
+            await SecureStore.deleteItemAsync('crew_email');
+          } catch (e) { console.log('Error clearing credentials'); }
+          
+          resetToLogin(); 
+          inject(`window.location.href = '${EGCA_URL}';`); 
+        } 
+      }
     ]);
   };
 
@@ -1561,6 +592,9 @@ setIsProcessing(false);
           setPhase('crewai_extract');
           setSsoVisible(false);
           return;
+case 'ENTRY_DELETED':
+          Alert.alert('✅ Deleted', 'The entry has been removed from the DGCA table.');
+          return;
         case 'ROSTER_SCRAPED':
           setIsExtracting(false);
           if (!Array.isArray(data.data) || data.data.length === 0) {
@@ -1578,8 +612,8 @@ setIsProcessing(false);
         case 'ADD_COMPLETE':
           setSnapshotFields(data.data);
           setReviewPanelOpen(true);
-isProcessingRef.current = false;
-setIsProcessing(false);
+          isProcessingRef.current = false;
+          setIsProcessing(false);
           return;
         case 'SCRAPE_ERROR':
           setIsExtracting(false);
@@ -1598,11 +632,15 @@ setIsProcessing(false);
         case 'TARGET_REACHED':
           setPhase('selection');
           return;
- case 'LOGBOOK_FORM_ENTERED':
-  setPhase('logbook');
-  return;
+        case 'LOGBOOK_FORM_ENTERED':
+         setPhase('logbook');
+         return;
         case 'LOGBOOK_AUTOMATION_READY':
           setLogbookStatus(prev => ({ ...prev, status: 'AUTOMATION_READY' }));
+          return;
+        case 'PIC_TOGGLED_WEB':
+          setPicStep(prev => ({ ...prev, selected: true, checked: data.data }));
+          setFormData(prev => ({ ...prev, pic: data.data }));
           return;
         case 'PILOT_SEARCH_STARTED':
           setCopilotFeedback({ searching: true, selected: false, message: `🔍 Searching "${data.data?.query}"...` });
@@ -1645,9 +683,12 @@ setIsProcessing(false);
           return;
         case 'SUBMIT_DONE':
           setReviewPanelOpen(false);
-isProcessingRef.current = false;
-setIsProcessing(false);
-          setCurrentFlight(null);
+          isProcessingRef.current = false;
+          setIsProcessing(false);
+          if(!keepTemplateRef.current) {
+             setCurrentFlight(null);
+          }
+          setKeepTemplate(false);
           return;
         case 'REGISTRATION_OPTIONS_LOADED':
           setRegistrationStep(prev => ({ 
@@ -1662,12 +703,6 @@ setIsProcessing(false);
         case 'LOGIN_ERROR':
           setLoginError(data.data);
           setTimeout(() => setLoginError(''), 6000);
-          return;
-        case 'ADD_ERROR':
-          Alert.alert('Automation Error', data.data || 'Failed during logbook entry creation.');
-          setIsProcessing(false);
-          isProcessingRef.current = false;
-          setReviewPanelOpen(false);
           return;
         case 'CONSOLE_LOG':
         case 'AIRPORT_DEBUG':
@@ -1698,17 +733,7 @@ setIsProcessing(false);
   };
 
   // Trial lock screen
-  if (isLocked) {
-    return (
-      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center', padding: 30 }]}>
-        <Text style={[styles.title, { fontSize: 32 }]}>DISHA<Text style={styles.accent}>AI</Text></Text>
-        <View style={{ backgroundColor: 'rgba(220,38,38,0.1)', padding: 25, borderRadius: 20, borderWidth: 1, borderColor: '#dc2626', marginTop: 20 }}>
-          <Text style={{ color: '#ef4444', fontSize: 18, fontWeight: 'bold', textAlign: 'center' }}>🚫 TRIAL EXPIRED</Text>
-          <Text style={{ color: '#94a3b8', textAlign: 'center', marginTop: 10 }}>Please contact Ankesh Rai for renewal.</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+
 
   const renderHUD = () => {
     switch(phase) {
@@ -1934,6 +959,7 @@ setIsProcessing(false);
         );
 
       case 'logbook':
+        const prereqsMet = registrationStep.selected && (picStep.checked || copilotStep.selected);
         return (
           <>
             <View style={styles.logbookHeader}>
@@ -1992,9 +1018,23 @@ setIsProcessing(false);
               <View style={styles.hudDropdownsSection}>
                 <Text style={styles.sectionTitle}>QUICK SELECT</Text>
                 <View style={styles.stepSection}><Text style={styles.stepTitle}>🛩️ AIRCRAFT REGISTRATION</Text>
+                  <TextInput 
+                    style={styles.copilotInput} 
+                    placeholder="🔍 Type VT-XXX (e.g. AMD)..." 
+                    placeholderTextColor="#64748b" 
+                    value={registrationStep.searchQuery} 
+                    onChangeText={(text) => setRegistrationStep(prev => ({...prev, searchQuery: text}))} 
+                  />
                   {registrationStep.options.length > 0 ? (
                     <ScrollView style={styles.regDropdown} nestedScrollEnabled>
-                      {registrationStep.options.map((opt, i) => (<TouchableOpacity key={i} style={[styles.regOption, registrationStep.value === (opt.value || opt) && styles.regOptionSelected]} onPress={() => handleRegistrationSelect(opt.value || opt)}><Text style={styles.regOptionText}>{opt.text || opt}</Text>{registrationStep.value === (opt.value || opt) && <Text style={{ color: '#10b981' }}>✓</Text>}</TouchableOpacity>))}
+                      {registrationStep.options
+                        .filter(opt => (opt.text || opt).toLowerCase().includes((registrationStep.searchQuery || '').toLowerCase()))
+                        .map((opt, i) => (
+                          <TouchableOpacity key={i} style={[styles.regOption, registrationStep.value === (opt.value || opt) && styles.regOptionSelected]} onPress={() => handleRegistrationSelect(opt.value || opt)}>
+                            <Text style={styles.regOptionText}>{opt.text || opt}</Text>
+                            {registrationStep.value === (opt.value || opt) && <Text style={{ color: '#10b981' }}>✓</Text>}
+                          </TouchableOpacity>
+                      ))}
                     </ScrollView>
                   ) : (<View style={styles.regDropdownPlaceholder}><Text style={styles.placeholderText}>⏳ Loading registration options...</Text></View>)}
                   {registrationStep.value && <Text style={styles.selectionSuccess}>✓ SELECTED: {registrationStep.value}</Text>}
@@ -2003,6 +1043,7 @@ setIsProcessing(false);
                   <TouchableOpacity style={[styles.picToggle, picStep.checked && styles.picToggleSelected]} onPress={handlePicToggle}><Text style={styles.picToggleText}>PIC: {picStep.checked ? '✅ YES' : '❌ NO'}</Text></TouchableOpacity>
                 </View>
                 {picStep.checked && <View style={styles.stepSection}><Text style={styles.stepTitle}>👨‍✈️ STUDENT / CO-PILOT</Text>
+
                   <TextInput style={styles.copilotInput} placeholder="🔍 Type pilot name (2+ chars)…" placeholderTextColor="#64748b" value={copilotStep.searchQuery} onChangeText={handleCopilotSearch} />
                   {copilotFeedback.message ? (
                     <View style={[styles.copilotFeedback, copilotFeedback.selected ? styles.copilotFeedbackSuccess : copilotFeedback.searching ? styles.copilotFeedbackSearching : styles.copilotFeedbackInfo]}>
@@ -2028,42 +1069,80 @@ setIsProcessing(false);
                   {manualEntryMode && (
                     <>
                       <TouchableOpacity style={styles.newManualBtn} onPress={createBlankManualEntry}><Text style={styles.newManualBtnText}>➕ CREATE NEW MANUAL ENTRY</Text><Text style={styles.newManualBtnSubtext}>Start a blank entry from scratch</Text></TouchableOpacity>
-                      <View style={styles.manualInputGroup}><Text style={styles.manualLabel}>✈️ FLIGHT NO</Text><TextInput style={styles.manualInput} value={formData.flightNumber || currentFlight?.flightNumber || ''} onChangeText={(text) => updateFormField('flightNumber', text)} placeholder="e.g., IX1234" placeholderTextColor="#64748b" /></View>
-                      <View style={styles.manualInputGroup}><Text style={styles.manualLabel}>📅 DATE</Text><TextInput style={styles.manualInput} value={formData.date || currentFlight?.date || ''} onChangeText={(text) => updateFormField('date', text)} placeholder="DD/MM/YYYY" placeholderTextColor="#64748b" /></View>
-                      <View style={styles.manualRow}><View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🛫 FROM</Text><TextInput style={styles.manualInput} value={formData.departure || currentFlight?.departure || ''} onChangeText={(text) => updateFormField('departure', text.toUpperCase())} placeholder="DEL" placeholderTextColor="#64748b" /></View><View style={[styles.manualInputGroup, { flex: 1 }]}><Text style={styles.manualLabel}>⏰ DEP</Text><TextInput style={[styles.manualInput, { textAlign: 'center' }]} value={formData.depTime || currentFlight?.depTime || ''} onChangeText={(text) => updateFormField('depTime', text)} placeholder="HH:MM" placeholderTextColor="#64748b" /></View></View>
-                      <View style={styles.manualRow}><View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🛬 TO</Text><TextInput style={styles.manualInput} value={formData.arrival || currentFlight?.arrival || ''} onChangeText={(text) => updateFormField('arrival', text.toUpperCase())} placeholder="BOM" placeholderTextColor="#64748b" /></View><View style={[styles.manualInputGroup, { flex: 1 }]}><Text style={styles.manualLabel}>⏰ ARR</Text><TextInput style={[styles.manualInput, { textAlign: 'center' }]} value={formData.arrTime || currentFlight?.arrTime || ''} onChangeText={(text) => updateFormField('arrTime', text)} placeholder="HH:MM" placeholderTextColor="#64748b" /></View></View>
-                      <View style={styles.manualRow}><View style={[styles.manualInputGroup, { flex: 1 }]}><Text style={styles.manualLabel}>🛬 LANDINGS</Text><TextInput style={[styles.manualInput, { textAlign: 'center' }]} value={String(formData.landings || '1')} onChangeText={(text) => updateFormField('landings', text.replace(/[^0-9]/g, '').slice(0, 2) || '1')} keyboardType="numeric" placeholder="1" placeholderTextColor="#64748b" /></View><View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🌞/🌙 FLIGHT TIME</Text><View style={styles.timeTypeRow}>{['day', 'night', 'both'].map(type => (<TouchableOpacity key={type} style={[styles.timeTypeBtn, formData.flightTimeType === type && styles.timeTypeActive]} onPress={() => updateFormField('flightTimeType', type)}><Text style={styles.timeTypeText}>{type.toUpperCase()}</Text></TouchableOpacity>))}</View></View></View>
-
-                      {formData.flightTimeType === 'both' && (
-                        <View style={styles.manualRow}>
-                          <View style={[styles.manualInputGroup, { flex: 1 }]}>
-                            <Text style={styles.manualLabel}>🌞 DAY DUR</Text>
-                            <TextInput style={styles.manualInput} value={formData.dayDuration} onChangeText={(text) => updateFormField('dayDuration', text)} placeholder="HH:MM" placeholderTextColor="#64748b" />
-                          </View>
-                          <View style={[styles.manualInputGroup, { flex: 1 }]}>
-                            <Text style={styles.manualLabel}>🌙 NIGHT DUR</Text>
-                            <TextInput style={styles.manualInput} value={formData.nightDuration} onChangeText={(text) => updateFormField('nightDuration', text)} placeholder="HH:MM" placeholderTextColor="#64748b" />
-                          </View>
+                      
+                      {!prereqsMet ? (
+                        <View style={{backgroundColor: 'rgba(245,158,11,0.1)', padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#f59e0b', marginBottom: 12}}>
+                           <Text style={{color: '#f59e0b', fontSize: 11, textAlign: 'center'}}>⚠️ Please select Registration and PIC / Co-Pilot from Quick Select to unlock form fields.</Text>
                         </View>
-                      )}
+                      ) : (
+                        <>
+                          <View style={styles.manualInputGroup}><Text style={styles.manualLabel}>✈️ FLIGHT NO</Text><TextInput style={styles.manualInput} value={formData.flightNumber || currentFlight?.flightNumber || ''} onChangeText={(text) => updateFormField('flightNumber', text)} placeholder="e.g., IX1234" placeholderTextColor="#64748b" /></View>
+                          <View style={styles.manualInputGroup}><Text style={styles.manualLabel}>📅 DATE</Text><TextInput style={styles.manualInput} value={formData.date || currentFlight?.date || ''} onChangeText={(text) => updateFormField('date', formatDate(text))} placeholder="DD/MM/YYYY" placeholderTextColor="#64748b" keyboardType="numeric" maxLength={10} /></View>
+                          
+                          <View style={styles.manualRow}>
+                            <View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🛫 FROM</Text><TextInput style={styles.manualInput} value={formData.departure || currentFlight?.departure || ''} onChangeText={(text) => updateFormField('departure', text)} placeholder="DEL" placeholderTextColor="#64748b" autoCapitalize="characters" /></View>
+                            <TouchableOpacity onPress={handleSwapAirports} style={{alignSelf: 'center', marginHorizontal: 5, marginTop: 10, backgroundColor: '#1e293b', padding: 8, borderRadius: 20}}>
+                                <Text style={{fontSize: 16}}>🔄</Text>
+                            </TouchableOpacity>
+                            <View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🛬 TO</Text><TextInput style={styles.manualInput} value={formData.arrival || currentFlight?.arrival || ''} onChangeText={(text) => updateFormField('arrival', text)} placeholder="BOM" placeholderTextColor="#64748b" autoCapitalize="characters" /></View>
+                          </View>
+                          
+                          <View style={styles.manualRow}>
+                            <View style={[styles.manualInputGroup, { flex: 1 }]}><Text style={styles.manualLabel}>⏰ DEP</Text><TextInput style={[styles.manualInput, { textAlign: 'center' }]} value={formData.depTime || currentFlight?.depTime || ''} onChangeText={(text) => updateFormField('depTime', formatTime(text))} placeholder="HH:MM" placeholderTextColor="#64748b" keyboardType="numeric" maxLength={5} /></View>
+                            <View style={[styles.manualInputGroup, { flex: 1 }]}><Text style={styles.manualLabel}>⏰ ARR</Text><TextInput style={[styles.manualInput, { textAlign: 'center' }]} value={formData.arrTime || currentFlight?.arrTime || ''} onChangeText={(text) => updateFormField('arrTime', formatTime(text))} placeholder="HH:MM" placeholderTextColor="#64748b" keyboardType="numeric" maxLength={5} /></View>
+                            <View style={[styles.manualInputGroup, { flex: 1.5, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(56,189,248,0.1)', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)' }]}>
+                                <Text style={{color: '#38bdf8', fontSize: 10, fontWeight: 'bold'}}>TOTAL DUR</Text>
+                                <Text style={{color: '#fff', fontSize: 14, fontWeight: '800'}}>{calcDur(formData.depTime || currentFlight?.depTime, formData.arrTime || currentFlight?.arrTime)}</Text>
+                            </View>
+                          </View>
+                          
+                          <View style={styles.manualRow}>
+                            <View style={[styles.manualInputGroup, { flex: 2 }]}><Text style={styles.manualLabel}>🌞/🌙 FLIGHT TIME</Text><View style={styles.timeTypeRow}>{['day', 'night', 'both'].map(type => (<TouchableOpacity key={type} style={[styles.timeTypeBtn, formData.flightTimeType === type && styles.timeTypeActive]} onPress={() => updateFormField('flightTimeType', type)}><Text style={styles.timeTypeText}>{type.toUpperCase()}</Text></TouchableOpacity>))}</View></View>
+                          </View>
 
-                      <View style={styles.manualActionRow}>
-                        <TouchableOpacity style={[styles.manualFillButton, styles.resetButton]} onPress={resetManualForm}>
-                          <Text style={styles.manualFillButtonText}>🗑️ RESET</Text>
-                        </TouchableOpacity>
-                      </View>
+                          {formData.flightTimeType === 'both' && (
+                            <View style={styles.manualRow}>
+                              <View style={[styles.manualInputGroup, { flex: 1 }]}>
+                                <Text style={styles.manualLabel}>🌞 DAY DUR</Text>
+                                <TextInput style={styles.manualInput} value={formData.dayDuration} onChangeText={handleDayDurationChange} placeholder="HH:MM" placeholderTextColor="#64748b" />
+                              </View>
+                              <View style={[styles.manualInputGroup, { flex: 1 }]}>
+                                <Text style={styles.manualLabel}>🌙 NIGHT DUR</Text>
+                                <TextInput style={styles.manualInput} value={formData.nightDuration} onChangeText={handleNightDurationChange} placeholder="HH:MM" placeholderTextColor="#64748b" />
+                              </View>
+                            </View>
+                          )}
+
+                          <View style={styles.manualActionRow}>
+                            <TouchableOpacity style={[styles.manualFillButton, styles.resetButton]} onPress={resetManualForm}>
+                              <Text style={styles.manualFillButtonText}>🗑️ RESET</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </>
+                      )}
                     </>
                   )}
                 </View>
 
                 <View style={styles.actionButtons}>
-                  <TouchableOpacity style={[styles.actionButton, styles.newManualActionBtn, isProcessing && {opacity: 0.5}]} disabled={isProcessing} onPress={createBlankManualEntry}>
-                    <Text style={styles.actionButtonText}>➕ NEW</Text><Text style={[styles.actionButtonText, { fontSize: 9 }]}>MANUAL</Text>
+                  <TouchableOpacity style={[styles.actionButton, styles.newBtnStyle, isProcessing && {opacity: 0.5}]} disabled={isProcessing} onPress={createBlankManualEntry}>
+                    <Text style={styles.actionBtnIcon}>➕</Text>
+                    <Text style={styles.actionButtonText}>NEW</Text>
                   </TouchableOpacity>
                   
-                  <TouchableOpacity style={[styles.actionButton, styles.fillAddBtn, isProcessing && {opacity: 0.5}]} disabled={isProcessing} onPress={handleFillAndAdd}>
-                    <Text style={styles.actionButtonText}>{isProcessing ? '⏳ WAIT' : '⚡ FILL & ADD'}</Text>
-                    <Text style={styles.actionButtonText}>{isProcessing ? '...' : '(SINGLE ENTRY)'}</Text>
+                  <TouchableOpacity style={[styles.actionButton, styles.deleteBtnStyle, isProcessing && {opacity: 0.5}]} disabled={isProcessing} onPress={() => {
+                      Alert.alert('Delete Entry', 'Remove the last added entry from the DGCA portal table?', [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Delete', style: 'destructive', onPress: () => inject('if(window.__disha_deleteLastEntry) window.__disha_deleteLastEntry();') }
+                      ]);
+                  }}>
+                    <Text style={styles.actionBtnIcon}>🗑️</Text>
+                    <Text style={styles.actionButtonText}>DELETE</Text>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity style={[styles.actionButton, styles.fillBtnStyle, isProcessing && {opacity: 0.5}]} disabled={isProcessing} onPress={handleFillAndAdd}>
+                    <Text style={[styles.actionBtnIcon, {fontSize: 16}]}>{isProcessing ? '⏳' : '⚡'}</Text>
+                    <Text style={[styles.actionButtonText, {fontSize: 11}]}>{isProcessing ? 'WAIT...' : 'FILL & ADD'}</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -2164,17 +1243,23 @@ setIsProcessing(false);
                   </View>
                 </View>
                 
-                <View style={styles.reviewActions}>
-                  <TouchableOpacity style={styles.reviewSubmitBtn} onPress={handleSubmitToEGCA}>
-                    <Text style={styles.reviewSubmitBtnText}>SUBMIT</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.reviewCancelBtn} onPress={() => {
+               <View style={styles.reviewActions}>
+                  <View style={styles.reviewRowGroup}>
+                    <TouchableOpacity style={[styles.reviewBtn, styles.reviewBtnSubmit]} onPress={() => { setKeepTemplate(false); handleSubmitToEGCA(); }}>
+                      <Text style={styles.reviewBtnText}>✅ SUBMIT</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.reviewBtn, styles.reviewBtnReuse]} onPress={() => { setKeepTemplate(true); handleSubmitToEGCA(); }}>
+                      <Text style={styles.reviewBtnText}>♻️ REUSE</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity style={[styles.reviewBtn, styles.reviewBtnCancel]} onPress={() => {
                     setReviewPanelOpen(false);
                     isProcessingRef.current = false;
-setIsProcessing(false);
- // 🔓 Unlock the app if they cancel!
+                    setIsProcessing(false);
+                    // Clever fix: Hitting cancel deletes the lingering entry from the DGCA table!
+                    inject('if(window.__disha_deleteLastEntry) window.__disha_deleteLastEntry();');
                   }}>
-                    <Text style={styles.reviewCancelBtnText}>CANCEL</Text>
+                    <Text style={styles.reviewBtnCancelText}>❌ DISCARD & DELETE ENTRY</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -2211,7 +1296,7 @@ setIsProcessing(false);
         styles.engineRoom, 
         (phase === 'logbook' && !hudExpanded) && { flex: 0.70 }
       ]}>
-        <WebView 
+       <WebView 
           ref={webViewRef} 
           source={webViewSource} 
           injectedJavaScript={script} 
@@ -2222,6 +1307,14 @@ setIsProcessing(false);
           sharedCookiesEnabled 
           onNavigationStateChange={onNavChange} 
           onMessage={onMessage} 
+          // ADD THESE THREE LINES:
+          startInLoadingState={true}
+          renderLoading={() => <ActivityIndicator size="large" color="#38bdf8" style={{position: 'absolute', top: '50%', left: '50%', transform: [{translateX: -18}, {translateY: -18}]}} />}
+          onError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            console.warn('WebView error: ', nativeEvent);
+            Alert.alert("Connection Error", "Failed to reach the DGCA portal. Check your internet connection.");
+          }}
           userAgent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 
           style={{ flex: 1, backgroundColor: '#0f172a' }} 
         />
@@ -2323,12 +1416,6 @@ const styles = StyleSheet.create({
   manualModePill: { backgroundColor: '#a855f7', borderColor: '#c084fc' },
   hudToggleBtn: { padding: 8, backgroundColor: 'rgba(56,189,248,0.15)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)' },
   hudToggleBtnText: { color: '#38bdf8', fontSize: 12, fontWeight: 'bold' },
-  progressBarContainer: { paddingHorizontal: 16, marginBottom: 8 },
-  progressBarLabel: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  progressBarText: { color: '#64748b', fontSize: 9, letterSpacing: 1 },
-  progressBarPercent: { color: '#38bdf8', fontSize: 9, fontWeight: '800' },
-  progressBarTrack: { height: 4, backgroundColor: 'rgba(56,189,248,0.1)', borderRadius: 2, overflow: 'hidden' },
-  progressBarFill: { height: '100%', borderRadius: 2 },
   flightQueueSection: { marginBottom: 12, paddingHorizontal: 16 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: '#00d4ff', letterSpacing: 1 },
@@ -2402,14 +1489,19 @@ const styles = StyleSheet.create({
   timeTypeText: { color: '#e6f1ff', fontSize: 9, fontWeight: '600' },
   manualActionRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   manualFillButton: { borderRadius: 12, paddingVertical: 10, alignItems: 'center', borderWidth: 1, flex: 1 },
-  fillButton: { backgroundColor: '#7c3aed', borderColor: '#6d28d9' },
   resetButton: { backgroundColor: '#ef4444', borderColor: '#dc2626' },
   manualFillButtonText: { color: '#fff', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  actionButtons: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 16, gap: 6 },
-  actionButton: { flex: 1, backgroundColor: '#0369a1', borderRadius: 10, paddingVertical: 8, alignItems: 'center', borderWidth: 1, borderColor: '#047857' },
-  actionButtonText: { color: '#fff', fontSize: 9, fontWeight: '700', textAlign: 'center' },
-  newManualActionBtn: { backgroundColor: '#a855f7', borderColor: '#c084fc' },
-  fillAddBtn: { backgroundColor: '#7c3aed', borderColor: '#6d28d9', flex: 1.2 },
+  
+  // --- New Main Action Buttons Styles ---
+  actionButtons: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16, paddingHorizontal: 16, gap: 10 },
+  actionButton: { flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 5 },
+  newBtnStyle: { backgroundColor: '#4c1d95', borderColor: '#7c3aed', shadowColor: '#7c3aed' },
+  deleteBtnStyle: { backgroundColor: '#7f1d1d', borderColor: '#ef4444', shadowColor: '#ef4444' },
+  fillBtnStyle: { backgroundColor: '#065f46', borderColor: '#10b981', flex: 1.4, shadowColor: '#10b981' },
+  actionBtnIcon: { fontSize: 14, marginBottom: 2 },
+  actionButtonText: { color: '#ffffff', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+
+  // --- Review Card ---
   reviewCard: { backgroundColor: 'rgba(16,185,129,0.08)', borderRadius: 12, padding: 14, marginBottom: 10, marginHorizontal: 16, borderWidth: 1, borderColor: 'rgba(16,185,129,0.25)' },
   reviewTitle: { color: '#10b981', fontSize: 9, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
   reviewRow: { flexDirection: 'row', marginBottom: 8, alignItems: 'center' },
@@ -2420,11 +1512,17 @@ const styles = StyleSheet.create({
   reviewArrow: { color: '#334155', fontSize: 14, paddingHorizontal: 8 },
   reviewFooter: { borderTopWidth: 1, borderTopColor: 'rgba(56,189,248,0.1)', paddingTop: 8, marginTop: 4 },
   reviewFooterText: { color: '#475569', fontSize: 8, letterSpacing: 1 },
-  reviewActions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 10 },
-  reviewSubmitBtn: { backgroundColor: '#10b981', borderRadius: 14, paddingVertical: 14, alignItems: 'center', flex: 1, marginHorizontal: 4, borderWidth: 1, borderColor: '#34d399', shadowColor: '#10b981', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4 },
-  reviewSubmitBtnText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 1 },
-  reviewCancelBtn: { backgroundColor: '#1f2937', borderRadius: 14, paddingVertical: 14, alignItems: 'center', flex: 1, marginHorizontal: 4, borderWidth: 1, borderColor: '#374151' },
-  reviewCancelBtnText: { color: '#9ca3af', fontSize: 14, fontWeight: '600' },
+  
+  // --- New Polished Review Buttons Styles ---
+  reviewActions: { gap: 12, paddingHorizontal: 16, marginBottom: 16, marginTop: 6 },
+  reviewRowGroup: { flexDirection: 'row', gap: 12 },
+  reviewBtn: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', flex: 1, borderWidth: 1, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6, elevation: 5 },
+  reviewBtnSubmit: { backgroundColor: '#10b981', borderColor: '#059669', shadowColor: '#10b981' },
+  reviewBtnReuse: { backgroundColor: '#0284c7', borderColor: '#0369a1', shadowColor: '#0284c7' },
+  reviewBtnCancel: { backgroundColor: 'rgba(220, 38, 38, 0.1)', borderColor: '#ef4444', borderWidth: 1.5, borderStyle: 'dashed', shadowColor: 'transparent', paddingVertical: 14 },
+  reviewBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '800', letterSpacing: 1.5 },
+  reviewBtnCancelText: { color: '#ef4444', fontSize: 13, fontWeight: '800', letterSpacing: 1 },
+
   instructionBox: { backgroundColor: '#1a1a2e', borderRadius: 10, padding: 12, marginHorizontal: 16, marginBottom: 10, alignItems: 'center', borderWidth: 1, borderColor: '#2a2a3e' },
   instructionText: { fontSize: 10, color: '#8899aa', fontStyle: 'italic' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(10,10,10,0.9)', justifyContent: 'center', alignItems: 'center' },
