@@ -1,5 +1,8 @@
 // LogicEngine.js — DISHA Navigation & Automation Engine v12 (Enhanced with Bidirectional Sync)
 
+// The operator's code in the portal's FTO list. Change it for another airline.
+const FTO_CODE = '1002';
+
 export const getInjectedJS = () => {
   const script = `
 (function() {
@@ -1602,10 +1605,10 @@ window.__disha_deleteLastEntry = () => {
     if (!ftoEl) return;
     
     for (const o of ftoEl.options) {
-      if (o.value === '1002' || o.text.includes('Air India Express')) {
-        ftoEl.value = '1002';
+      if (o.value === '${FTO_CODE}') {
+        ftoEl.value = '${FTO_CODE}';
         ftoEl.dispatchEvent(new Event('change', { bubbles: true }));
-        _post({ type: 'FTO_AUTO_SELECTED', data: o.text || 'Air India Express' });
+        _post({ type: 'FTO_AUTO_SELECTED', data: o.text });
         await sleep(1000);
         await window.__disha_waitForRegistration();
         setTimeout(() => window.__disha_broadcast(), 500);

@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { getInjectedJS, AUTOMATION_JS } from './LogicEngine';
+import { calcDur, formatTime, formatDate } from './flightTime';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS
@@ -26,32 +27,6 @@ const SSO_DOMAINS = [
   'account.activedirectory.windowsazure.com',
   'sts.windows.net',
 ];
-
-// ─────────────────────────────────────────────────────────────────────────────
-// HELPERS
-// ─────────────────────────────────────────────────────────────────────────────
-const calcDur = (dep, arr) => {
-  if (!dep || !arr) return '—';
-  const [dh, dm] = dep.split(':').map(Number);
-  const [ah, am] = arr.split(':').map(Number);
-  let depM = dh * 60 + dm, arrM = ah * 60 + am;
-  if (arrM < depM) arrM += 1440;
-  const tot = arrM - depM;
-  return String(Math.floor(tot / 60)).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0');
-};
-
-const formatTime = (value) => {
-  const v = value.replace(/\D/g, '').slice(0, 4); 
-  if (v.length >= 3) return `${v.slice(0, 2)}:${v.slice(2)}`;
-  return v;
-};
-
-const formatDate = (value) => {
-  const v = value.replace(/\D/g, '').slice(0, 8); 
-  if (v.length >= 5) return `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
-  if (v.length >= 3) return `${v.slice(0, 2)}/${v.slice(2)}`;
-  return v;
-};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ELITE BUTTON COMPONENT
@@ -584,7 +559,7 @@ export default function App() {
   }, [inject]);
 
   const handleCrewAILogin = () => {
-    if (!crewEmail.trim()) { Alert.alert('Missing', 'Enter your Air India Express email address.'); return; }
+    if (!crewEmail.trim()) { Alert.alert('Missing', 'Enter your work email address.'); return; }
     SecureStore.setItemAsync('crew_email', crewEmail.trim()).catch(() => {});
     animateUI(); setPhase('crewai_sso'); setSsoVisible(true); setWebViewSource({ uri: CREWAI_LOGIN_URL });
   };
@@ -706,7 +681,7 @@ export default function App() {
           setIsExtracting(false);
           if (!Array.isArray(data.data) || data.data.length === 0) { Alert.alert('No Flights Found', 'No flights found in the selected date range.'); return; }
           Alert.alert('✅ Roster Ready', `Found ${data.data.length} flights.`, [{ text: 'Proceed to EGCA', onPress: () => proceedToEGCA(data.data) }, { text: 'Cancel', style: 'cancel' }]); return;
-        case 'FTO_AUTO_SELECTED': setLogbookStatus(prev => ({ ...prev, fto: data.data || 'Air India Express' })); return;
+        case 'FTO_AUTO_SELECTED': setLogbookStatus(prev => ({ ...prev, fto: data.data || '' })); return;
         
         case 'ADD_COMPLETE': 
           animateUI(); 
@@ -781,9 +756,9 @@ export default function App() {
               <View style={styles.statusRow}><View style={[styles.statusDot, { backgroundColor: '#38bdf8' }]} /><Text style={styles.statusText}>STEP 1 — CREW ACCESS</Text></View>
               <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}><Text style={styles.logoutButtonText}>🚪 LOGOUT</Text></TouchableOpacity>
             </View>
-            <View style={styles.infoCard}><Text style={styles.infoCardTitle}>✈️ CAE CREW ACCESS</Text><Text style={styles.infoCardText}>Log in with your Air India Express email. Microsoft SSO will open automatically.</Text></View>
-            <View style={styles.fieldLabelRow}><Text style={styles.fieldLabel}>✉️ AIX EMAIL</Text><Text style={[styles.fieldStatus, crewEmail && styles.fieldStatusValid]}>{crewEmail ? '✓' : 'REQUIRED'}</Text></View>
-            <TextInput style={[styles.input, crewEmail && styles.inputValid]} placeholder="firstname.lastname@airindiaexpress.in" placeholderTextColor="#666" value={crewEmail} onChangeText={setCrewEmail} autoCapitalize="none" keyboardType="email-address" />
+            <View style={styles.infoCard}><Text style={styles.infoCardTitle}>✈️ CAE CREW ACCESS</Text><Text style={styles.infoCardText}>Log in with your airline work email. Microsoft SSO will open automatically.</Text></View>
+            <View style={styles.fieldLabelRow}><Text style={styles.fieldLabel}>✉️ WORK EMAIL</Text><Text style={[styles.fieldStatus, crewEmail && styles.fieldStatusValid]}>{crewEmail ? '✓' : 'REQUIRED'}</Text></View>
+            <TextInput style={[styles.input, crewEmail && styles.inputValid]} placeholder="you@your-airline.com" placeholderTextColor="#666" value={crewEmail} onChangeText={setCrewEmail} autoCapitalize="none" keyboardType="email-address" />
             <TouchableOpacity style={styles.primaryButton} onPress={handleCrewAILogin}><Text style={styles.primaryButtonText}>🚀 OPEN CREW ACCESS</Text><Text style={styles.primaryButtonSubtext}>MICROSOFT SSO WILL LAUNCH</Text></TouchableOpacity>
             <TouchableOpacity style={styles.secondaryButton} onPress={() => setPhase('crewai_extract')}><Text style={styles.secondaryButtonText}>⚙ ALREADY LOGGED IN? SKIP TO EXTRACT</Text></TouchableOpacity>
             <TouchableOpacity style={styles.debugButton} onPress={resetToCrewAI}><Text style={styles.debugButtonText}>← BACK TO LOGIN</Text></TouchableOpacity>
@@ -801,7 +776,7 @@ export default function App() {
             <View style={styles.ssoCard}>
               <ActivityIndicator size="large" color="#f59e0b" />
               <Text style={styles.ssoCardTitle}>⏳ COMPLETE LOGIN BELOW</Text>
-              <Text style={styles.ssoCardText}>Sign in with your Air India Express Microsoft account in the browser window below.</Text>
+              <Text style={styles.ssoCardText}>Sign in with your work Microsoft account in the browser window below.</Text>
               <Text style={styles.ssoCardHint}>The HUD will update automatically after successful login.</Text>
             </View>
             <TouchableOpacity style={styles.secondaryButton} onPress={() => setPhase('crewai_extract')}><Text style={styles.secondaryButtonText}>✅ ALREADY LOGGED IN? CONTINUE</Text></TouchableOpacity>
@@ -969,8 +944,8 @@ export default function App() {
             <View style={styles.compactStatusBar}>
               <View style={styles.csbPill}>
                 <Text style={styles.csbLabel}>FTO</Text>
-                <Text style={[styles.csbValue, { color: logbookStatus.fto.includes('Express') ? '#10b981' : '#f59e0b' }]} numberOfLines={1}>
-                  {logbookStatus.fto.includes('Express') ? 'Air India Express' : (logbookStatus.fto || 'Selecting...')}
+                <Text style={[styles.csbValue, { color: logbookStatus.fto ? '#10b981' : '#f59e0b' }]} numberOfLines={1}>
+                  {logbookStatus.fto || 'Selecting...'}
                 </Text>
               </View>
               <View style={styles.csbPill}><Text style={styles.csbLabel}>REG</Text><Text style={[styles.csbValue, { color: logbookStatus.registration !== '—' ? '#10b981' : '#f59e0b' }]}>{logbookStatus.registration !== '—' ? logbookStatus.registration : 'Select'}</Text></View>

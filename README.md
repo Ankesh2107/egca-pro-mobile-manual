@@ -1,53 +1,61 @@
-# ✈️ EGCA Pro | Pilot Logbook Automation
+# EGCA Pro mobile
 
-![Status](https://img.shields.io/badge/Status-Development-gold)
-![Tech](https://img.shields.io/badge/Powered%20By-OverlapsAI-blue)
-![Platform](https://img.shields.io/badge/Platform-iOS%20%7C%20Android-black)
+Pilots in India log every flight by hand on eGCA, the aviation regulator's website. This app fills in the entries for them, on Android and iOS.
 
-**EGCA Pro** is a high-performance mobile solution designed to eliminate the manual burden of DGCA eGCA logbook entries. By bridging the gap between airline rosters and the official portal, we provide pilots with a seamless, "one-tap" synchronization experience.
+It opens the real portal inside the app and types into its form. There is no official API to call.
 
----
+## How it works
 
-## 🚀 The Mission
-Manual data entry is prone to error and consumes valuable rest hours for flight crews. **EGCA Pro** leverages advanced automation logic to parse complex flight data and inject it directly into the eGCA portal with 100% precision.
+1. **Get the flights.** The app reads them from the airline's crew roster page, or the pilot types them in.
+2. **Sign in.** The pilot enters their own password, the captcha and the one-time code.
+3. **Reach the form.** The app clicks through the portal's menus to the logbook page.
+4. **Fill one flight.** It enters the date, times, airports, aircraft and crew.
+5. **Check it.** The app reads the values back from the portal and shows them.
+6. **Submit or save as a draft.** The pilot presses the button. The app doesn't do it alone.
 
-### Key Features
-* **Intelligent Parsing:** Custom `LogicEngine.js` designed to interpret diverse airline roster formats.
-* **Secure Automation:** Built-in `Shield_Main` protocols to ensure data integrity during portal navigation.
-* **Cross-Platform:** Built with **Expo (React Native)** for a smooth experience on both iOS and Android.
-* **Zero-Hustle Workflow:** Designed around the philosophy of *Sahaja* (Ease)—technology that works for you, not the other way around.
+```mermaid
+flowchart LR
+    R[Crew roster page] -->|flights| A[React Native app]
+    P[Pilot] -->|checks and submits| A
+    A -->|runs a script| W[eGCA portal in a WebView]
+    W -->|messages: form ready, values, errors| A
+```
 
----
+## Problems worth reading about
 
-## 🛠 Tech Stack
-- **Framework:** Expo / React Native
-- **Automation Core:** Playwright-inspired parsing logic
-- **Logic Handling:** Modular JavaScript (`LogicEngine`)
-- **State Management:** JSON-based local storage
+- **Two languages, one screen.** The app and the portal page can't call each other. `LogicEngine.js` is sent into the page and answers with messages such as `OTP_DETECTED` or `LOGBOOK_FORM_ENTERED`. Those messages move the app to the next step.
+- **The form appears late.** The portal loads parts of the page after a click, so the script watches for the form instead of waiting a fixed time.
+- **Airport codes differ.** Rosters use three letters (DEL) and the portal uses four (VIDP). The app carries a table of 296 airports.
+- **Flights that cross midnight.** An arrival earlier than the departure counts as the next day.
 
----
+## Your data
 
-## 📂 Project Structure
-```text
-├── assets/logic/        # Core automation & navigation scripts
-├── App.js               # Main application entry
-├── LogicEngine.js       # Primary data processing unit
-└── app.json             # Expo configuration
-👨‍💻 Developed By
-Ankesh Rai CEO, OverlapsAI
+The password is stored in the phone's secure storage (`expo-secure-store`) only if the pilot saves it, and logging out deletes it. The app has no server of its own.
 
-This project is a flagship product of OverlapsAI, where we blend modern automation technology with ancient Indian principles of efficiency and flow.
+## Run it
 
-📜 License
-Proprietary - All Rights Reserved by OverlapsAI.
+```bash
+npm install
+npx expo start      # open it on a phone or emulator
+npm test
+```
 
+To build an Android APK: `npx eas build --platform android --profile preview`.
 
----
+The tests cover flight times, input formatting, the airport table and that the injected scripts are valid. They don't sign in to the portal.
 
-### Step 3: Push it to GitHub
-Once you save the file, run these commands to show off your new "Elite" README:
+## Files
 
-```powershell
-git add .
-git commit -m "feat: add elite README for project positioning"
-git push
+| File | What it does |
+|---|---|
+| `App.js` | Screens, steps and messages from the portal page |
+| `LogicEngine.js` | The script that runs inside the portal page |
+| `flightTime.js` | Flight time, time and date formatting |
+
+## Limits
+
+- It depends on the portal's page layout. If the portal changes, the script needs an update.
+- The operator is set by `FTO_CODE` in `LogicEngine.js`. Another airline needs its own code and roster reader.
+- It isn't connected to or endorsed by the regulator or any airline.
+
+Copyright Ankesh Rai. All rights reserved.
